@@ -1,0 +1,29 @@
+# Secrets: never commit (A5). Only .env.example is tracked.
+.env
+.env.*
+!.env.example
+
+# Python and tooling
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Runtime data (B18): the SQLite DB and run recordings stay local.
+runs/
+data/*.db
+data/*.db-*
+*.sqlite
+*.sqlite3
+
+# Local gate attempt counter
+.gate_state/
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/

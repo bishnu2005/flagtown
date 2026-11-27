@@ -1,0 +1,115 @@
+# FlagTown phase gates: CLAUDE.md Part C, as data for scripts/gate.py (A2.1).
+# Each phase has its offline test dir (rerun by every later gate), its live checks (real
+# Flagsmith / LLM; a required live check that can't run is a FAIL), and its human checks.
+# allow_skip: offline tests that may be skipped, each with a reason (otherwise a skip FAILS).
+# Changes to this file are logged in docs/DECISIONS.md. It is never loosened to pass a gate.
+
+deadline: "2026-11-29 20:00 IST"
+
+phases:
+  0:
+    name: Scaffold and gate machinery
+    priority: MUST
+    target: "Fri 27 Nov 19:30 IST"
+    offline: [tests/phase0]
+    live: {required: false, pytest: [], commands: []}
+    human:
+      - {id: H1, text: "The repo is visible on GitHub with the first commit pushed"}
+    allow_skip: []
+
+  1:
+    name: Flagsmith connection
+    priority: MUST
+    target: "Fri 27 Nov 22:00 IST"
+    offline: [tests/phase1]
+    live:
+      required: true
+      pytest: [tests/phase1]
+      commands:
+        - uv run flagtown doctor --env development
+    human:
+      - {id: H1, text: "The 3 smoke identities appear in the Development experiment's Exposures panel (screenshot saved to docs/screenshots/)"}
+    allow_skip: []
+
+  2:
+    name: Citizens and menu
+    priority: MUST
+    target: "Fri 27 Nov 23:59 IST"
+    offline: [tests/phase2]
+    live: {required: true, pytest: [tests/phase2], commands: []}
+    human: []
+    allow_skip: []
+
+  3:
+    name: Simulation engine (offline)
+    priority: MUST
+    target: "Sat 28 Nov 01:00 IST"
+    offline: [tests/phase3]
+    live: {required: false, pytest: [], commands: []}
+    human:
+      - {id: H1, text: "I watch a mock run stream with `websocat ws://127.0.0.1:8000/ws/runs/<id>` and see events flowing"}
+    allow_skip: []
+
+  4:
+    name: Real citizens (LLM)
+    priority: MUST
+    target: "Sat 28 Nov 11:30 IST"
+    offline: [tests/phase4]
+    live: {required: true, pytest: [tests/phase4], commands: []}
+    human:
+      - {id: H1, text: "I read 10 printed decisions and confirm they are in character and sensible"}
+      - {id: H2, text: "The conversions appear in the Development experiment"}
+    allow_skip: []
+
+  5:
+    name: API, stats, world flags
+    priority: MUST
+    target: "Sat 28 Nov 14:00 IST"
+    offline: [tests/phase5]
+    live: {required: true, pytest: [tests/phase5], commands: []}
+    human:
+      - {id: H1, text: "I did the toggle and saw the event"}
+    allow_skip: []
+
+  6:
+    name: Mayor agent
+    priority: MUST
+    target: "Sat 28 Nov 17:00 IST"
+    offline: [tests/phase6]
+    live: {required: true, pytest: [tests/phase6], commands: []}
+    human:
+      - {id: H1, text: "I read one generated memo and confirm it's clear and its numbers match the stats"}
+    allow_skip: []
+
+  7:
+    name: Official Production run
+    priority: MUST
+    target: "Sat 28 Nov 18:30 IST"
+    offline: [tests/phase7]
+    # The Gate 7 checks read the official run's own files (run.json, events.jsonl), so they're
+    # marked live and run against the real Production run. They FAIL if it's missing.
+    live: {required: true, pytest: [tests/phase7], commands: []}
+    human:
+      - {id: H1, text: "The Production experiment's Exposures panel shows ≈ the local exposure count (screenshot saved)"}
+      - {id: H2, text: "I approved the Production steps in chat"}
+    allow_skip: []
+
+  8:
+    name: Calibration page + deploy docs
+    priority: SHOULD
+    target: "Sat 28 Nov 21:00 IST"
+    offline: [tests/phase8]
+    live: {required: false, pytest: [], commands: []}
+    human:
+      - {id: H1, text: "A phone on mobile data opens the tunnel URL, adds to cart, and the conversion appears in the Calibration experiment"}
+    allow_skip: []
+
+  9:
+    name: Results and docs
+    priority: MUST
+    target: "Sun 29 Nov 12:00 IST"
+    offline: [tests/phase9]
+    live: {required: false, pytest: [], commands: []}
+    human:
+      - {id: H1, text: "I've read the README end to end and could explain it"}
+    allow_skip: []
