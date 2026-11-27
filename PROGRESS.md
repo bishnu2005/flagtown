@@ -1,12 +1,12 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 20:56 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 21:01 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
 |---|---|---|---|---|---|---|
 | 0 | Scaffold and gate machinery | MUST | passed | Fri 27 Nov 19:30 IST | Fri 27 Nov 18:29 IST | [phase-0](docs/gates/phase-0.md) |
 | 1 | Flagsmith connection | MUST | passed | Fri 27 Nov 22:00 IST | Fri 27 Nov 20:55 IST | [phase-1](docs/gates/phase-1.md) |
-| 2 | Citizens and menu | MUST | todo | Fri 27 Nov 23:59 IST | — | — |
+| 2 | Citizens and menu | MUST | passed | Fri 27 Nov 23:59 IST | Fri 27 Nov 21:00 IST | [phase-2](docs/gates/phase-2.md) |
 | 3 | Simulation engine (offline) | MUST | todo | Sat 28 Nov 01:00 IST | — | — |
 | 4 | Real citizens (LLM) | MUST | todo | Sat 28 Nov 11:30 IST | — | — |
 | 5 | API, stats, world flags | MUST | todo | Sat 28 Nov 14:00 IST | — | — |
@@ -35,6 +35,13 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 20:56 IST
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-27 21:00 IST — Phase 2 passed
+- Built: persona generator + data/personas.v1.json (400 citizens), name lists, schema, segment mirror, catalog, renderer (menu JSON + snapshot, en/hi, banner, load note), Scenario interface (D-018), `flagtown personas generate|show`.
+- Gate: 220/220 automated · live: pass (9 identities match Flagsmith) · human: none
+- Decisions: D-020
+- Problems / fixes: the chi-square test helper failed on a zero statistic; fixed the helper, no assertion changed.
+- Next: Phase 3 — Simulation engine (offline) (type "proceed").
+
 ### 2026-11-27 20:55 IST — Phase 1 passed
 - Built: gateway Protocol, SdkGateway, FakeGateway, registry (flush+close on shutdown); Admin API client; CLI runner; `doctor --env` live checks; `flagtown provision` (Development created through the Flagsmith CLI); LLM ping.
 - Gate: 146/146 automated · live: pass (smoke + doctor all ✅) · human: H1 ✓ (7 users enrolled, screenshot saved)

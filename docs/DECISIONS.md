@@ -182,3 +182,15 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
 - **Limits Groq reports for this key** (`x-ratelimit-*` headers): 1,000 requests per day and 8,000 tokens per minute.
 - **Decision:** `LLM_MODEL=qwen/qwen3.8-27b`. Phase 4 re-checks JSON-mode reliability over 20 citizens before the model gets frozen in EXPERIMENT.md.
 - **Consequences:** Tokens per minute is the real limit, so Phase 4's rate limiter must be token-aware, not just RPM. At about 600 tokens per citizen that's around 13 citizens a minute, so about 30 minutes for 400. 1,000 requests a day covers one 400-citizen run plus repairs, per key.
+
+## D-020 Citizens: exact quotas, sensible correlations, independent names — 2026-11-27 21:00 IST
+- **Decision:** Categorical traits use exact quotas, so the targets are met by construction (Hindi 30%, coffee 15%…).
+  - Age follows occupation (students 16–24, retirees 58–75).
+  - The budget band comes from an occupation "affluence" rank plus noise (40% ≤ ₹40, 35% ₹41–80, 25% > ₹80), skewed low within each band.
+  - Price sensitivity follows budget, and network follows device.
+  - Names come from a separate seeded stream: chi-square p > 0.01 against both occupation and budget.
+  - Seeding is `random.Random(str)` (SHA-512), so the same file comes out in any process.
+  - `data/personas.v1.json` sha256 starts `c8a45c9e4a56cdcf`.
+- **Menu (B10):** both variants share identical items and prices, and the combo is ₹30 = ₹15 + ₹15. Only order and prominence differ, and the load note depends only on the network. 8 golden snapshots pin the text.
+- **Test fix, disclosed:** the chi-square helper in `tests/phase2/test_personas.py` divided by `log(0)` when the statistic was exactly 0. It now returns p = 1 there. No assertion changed.
+- **Live:** Flagsmith's engine matched our segment mirror for 9 identities, including the 40/41 boundary and case-sensitive mismatches.

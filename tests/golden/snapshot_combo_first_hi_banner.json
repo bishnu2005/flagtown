@@ -1,0 +1,97 @@
+{
+  "variant": "combo_first",
+  "language": "hi",
+  "banner": "🪔 Diwali special — free elaichi upgrade",
+  "sections": [
+    {
+      "id": "featured",
+      "title": "आज की पसंद ⭐",
+      "items": [
+        {
+          "id": "combo_chai_samosa",
+          "name": "चाय + समोसा कॉम्बो",
+          "price_inr": 30,
+          "description": "कटिंग चाय के साथ गरम समोसा",
+          "cta": "कॉम्बो जोड़ें",
+          "one_tap": true
+        }
+      ]
+    },
+    {
+      "id": "chai",
+      "title": "चाय",
+      "items": [
+        {
+          "id": "cutting_chai",
+          "name": "कटिंग चाय",
+          "price_inr": 15,
+          "description": "आधा गिलास कड़क अदरक वाली चाय",
+          "cta": "जोड़ें",
+          "one_tap": false
+        },
+        {
+          "id": "masala_chai",
+          "name": "मसाला चाय",
+          "price_inr": 20,
+          "description": "ताज़े मसाले वाली चाय",
+          "cta": "जोड़ें",
+          "one_tap": false
+        },
+        {
+          "id": "elaichi_chai",
+          "name": "इलायची चाय",
+          "price_inr": 20,
+          "description": "इलायची वाली हल्की मीठी चाय",
+          "cta": "जोड़ें",
+          "one_tap": false
+        },
+        {
+          "id": "filter_coffee",
+          "name": "फ़िल्टर कॉफ़ी",
+          "price_inr": 20,
+          "description": "दक्षिण भारतीय फ़िल्टर कॉफ़ी",
+          "cta": "जोड़ें",
+          "one_tap": false
+        }
+      ]
+    },
+    {
+      "id": "snacks",
+      "title": "नाश्ता",
+      "items": [
+        {
+          "id": "samosa",
+          "name": "समोसा",
+          "price_inr": 15,
+          "description": "गरमा-गरम आलू समोसा",
+          "cta": "जोड़ें",
+          "one_tap": false
+        },
+        {
+          "id": "vada_pav",
+          "name": "वड़ा पाव",
+          "price_inr": 20,
+          "description": "चटनी के साथ मुंबई वड़ा पाव",
+          "cta": "जोड़ें",
+          "one_tap": false
+        },
+        {
+          "id": "bun_maska",
+          "name": "बन मस्का",
+          "price_inr": 25,
+          "description": "मक्खन लगा नरम बन",
+          "cta": "जोड़ें",
+          "one_tap": false
+        },
+        {
+          "id": "poha",
+          "name": "पोहा",
+          "price_inr": 30,
+          "description": "मूंगफली वाला हल्का पोहा",
+          "cta": "जोड़ें",
+          "one_tap": false
+        }
+      ]
+    }
+  ]
+}

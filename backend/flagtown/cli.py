@@ -159,5 +159,66 @@ def provision(
     )
 
 
+personas_app = typer.Typer(help="The 400 synthetic citizens (B9).", no_args_is_help=True)
+app.add_typer(personas_app, name="personas")
+
+
+@personas_app.command("generate")
+def personas_generate(seed: Annotated[int, typer.Option(help="Random seed.")] = 42) -> None:
+    """Write data/personas.v1.json deterministically (same seed → same bytes)."""
+    import hashlib
+
+    from flagtown.personas.generator import write_personas
+
+    path = write_personas(seed=seed)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    console.print(f"Wrote {path.name} · 400 citizens · sha256 {digest[:16]}…")
+
+
+@personas_app.command("show")
+def personas_show(
+    citizen_id: Annotated[
+        str | None, typer.Argument(help="e.g. c0042; omit for a summary.")
+    ] = None,
+) -> None:
+    """Show one citizen with its computed segments, or a summary of the population."""
+    from collections import Counter
+
+    from flagtown.personas.generator import load_personas
+    from flagtown.sim.segments import segments_for
+
+    people = load_personas()
+    if citizen_id:
+        person = next((p for p in people if p.citizen_id == citizen_id), None)
+        if person is None:
+            console.print(f"[red]No citizen {citizen_id}[/]")
+            raise typer.Exit(1)
+        table = Table(title=f"{person.citizen_id} · {person.name}")
+        table.add_column("Trait")
+        table.add_column("Value")
+        for key, value in person.traits.model_dump().items():
+            table.add_row(key, str(value))
+        table.add_row(
+            "segments", ", ".join(sorted(segments_for(person.traits.model_dump()))) or "none"
+        )
+        console.print(table)
+        return
+    table = Table(title=f"{len(people)} citizens")
+    table.add_column("Trait")
+    table.add_column("Distribution")
+    for trait in (
+        "occupation",
+        "preferred_language",
+        "network",
+        "price_sensitivity",
+        "tea_preference",
+    ):
+        counts = Counter(getattr(p.traits, trait) for p in people)
+        table.add_row(trait, ", ".join(f"{k} {v}" for k, v in counts.most_common()))
+    segs = Counter(s for p in people for s in segments_for(p.traits.model_dump()))
+    table.add_row("segments", ", ".join(f"{k} {v}" for k, v in segs.most_common()))
+    console.print(table)
+
+
 if __name__ == "__main__":
     app()

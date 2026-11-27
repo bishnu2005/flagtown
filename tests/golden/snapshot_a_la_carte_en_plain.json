@@ -1,0 +1,97 @@
+{
+  "variant": "a_la_carte",
+  "language": "en",
+  "banner": null,
+  "sections": [
+    {
+      "id": "chai",
+      "title": "Chai",
+      "items": [
+        {
+          "id": "cutting_chai",
+          "name": "Cutting chai",
+          "price_inr": 15,
+          "description": "Half glass of strong ginger chai",
+          "cta": "Add",
+          "one_tap": false
+        },
+        {
+          "id": "masala_chai",
+          "name": "Masala chai",
+          "price_inr": 20,
+          "description": "Chai with fresh spices",
+          "cta": "Add",
+          "one_tap": false
+        },
+        {
+          "id": "elaichi_chai",
+          "name": "Elaichi chai",
+          "price_inr": 20,
+          "description": "Cardamom chai, lightly sweet",
+          "cta": "Add",
+          "one_tap": false
+        },
+        {
+          "id": "filter_coffee",
+          "name": "Filter coffee",
+          "price_inr": 20,
+          "description": "South Indian filter coffee",
+          "cta": "Add",
+          "one_tap": false
+        }
+      ]
+    },
+    {
+      "id": "snacks",
+      "title": "Snacks",
+      "items": [
+        {
+          "id": "samosa",
+          "name": "Samosa",
+          "price_inr": 15,
+          "description": "Hot potato samosa",
+          "cta": "Add",
+          "one_tap": false
+        },
+        {
+          "id": "vada_pav",
+          "name": "Vada pav",
+          "price_inr": 20,
+          "description": "Mumbai vada pav with chutney",
+          "cta": "Add",
+          "one_tap": false
+        },
+        {
+          "id": "bun_maska",
+          "name": "Bun maska",
+          "price_inr": 25,
+          "description": "Soft bun with butter",
+          "cta": "Add",
+          "one_tap": false
+        },
+        {
+          "id": "poha",
+          "name": "Poha",
+          "price_inr": 30,
+          "description": "Light poha with peanuts",
+          "cta": "Add",
+          "one_tap": false
+        }
+      ]
+    },
+    {
+      "id": "combos",
+      "title": "Combos",
+      "items": [
+        {
+          "id": "combo_chai_samosa",
+          "name": "Chai + Samosa combo",
+          "price_inr": 30,
+          "description": "Cutting chai with a hot samosa",
+          "cta": "Add",
+          "one_tap": false
+        }
+      ]
+    }
+  ]
+}
