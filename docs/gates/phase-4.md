@@ -1,15 +1,15 @@
 # Gate 4 — Real citizens (LLM)
 
 ```text
-🚦 GATE 4 — Real citizens (LLM): PENDING
-Time: 2026-11-27 23:08 IST · Commit: 7a40706 (+ uncommitted changes)
+🚦 GATE 4 — Real citizens (LLM): PASS
+Time: 2026-11-28 02:36 IST · Commit: d6f508e (+ uncommitted changes)
 Lint/format: ✅
 Offline tests (phases 0–4): 358/358 ✅
 Live checks: ✅ pytest -m live tests/phase4 (1/1)
 Secret scan: ✅
-Human checks: H1 I read 10 printed decisions and confirm they are in character and sensible ⏳ waiting
+Human checks: H1 I read 10 printed decisions and confirm they are in character and sensible ✅ confirmed
               H2 The conversions appear in the Development experiment ✅ confirmed
-Verdict: PENDING → every automated and live check passes; waiting for human checks H1 (reply `confirm H1`)
+Verdict: PASS → waiting for "proceed"
 ```
 
 ## Checks
@@ -18,9 +18,9 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 |---|---|---|---|---|
 | lint | `ruff check` | ✅ | 0.0 s | exit 0 |
 | lint | `ruff format --check` | ✅ | 0.0 s | exit 0 |
-| secrets | `secret scan (tree + history)` | ✅ | 0.2 s | ✅ secret scan: clean (tree: 186 files · history: 10 commits) |
-| offline | `offline tests (phases 0–4)` | ✅ | 9.6 s | 358/358 |
-| live | `pytest -m live tests/phase4` | ✅ | 124.5 s | 1/1 |
+| secrets | `secret scan (tree + history)` | ✅ | 0.3 s | ✅ secret scan: clean (tree: 190 files · history: 12 commits) |
+| offline | `offline tests (phases 0–4)` | ✅ | 9.5 s | 358/358 |
+| live | `pytest -m live tests/phase4` | ✅ | 183.3 s | 1/1 |
 
 ## Offline tests (358)
 
@@ -389,6 +389,6 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 
 ## Run info
 
-- Command: `uv run python scripts/gate.py --phase 4 --confirm H2`
+- Command: `uv run python scripts/gate.py --phase 4 --confirm H1,H2`
 - Python 3.12.16 on Darwin arm64
 - Written by scripts/gate.py; the gate never edits tests or sources.

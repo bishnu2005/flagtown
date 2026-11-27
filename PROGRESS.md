@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:26 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:36 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -8,7 +8,7 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:26 IST
 | 1 | Flagsmith connection | MUST | passed | Fri 27 Nov 22:00 IST | Fri 27 Nov 20:55 IST | [phase-1](docs/gates/phase-1.md) |
 | 2 | Citizens and menu | MUST | passed | Fri 27 Nov 23:59 IST | Fri 27 Nov 21:00 IST | [phase-2](docs/gates/phase-2.md) |
 | 3 | Simulation engine (offline) | MUST | passed | Sat 28 Nov 01:00 IST | Fri 27 Nov 21:25 IST | [phase-3](docs/gates/phase-3.md) |
-| 4 | Real citizens (LLM) | MUST | building | Sat 28 Nov 11:30 IST | — (gate PENDING: automated + live ✅, H2 ✓, waiting for H1) | [phase-4](docs/gates/phase-4.md) |
+| 4 | Real citizens (LLM) | MUST | passed | Sat 28 Nov 11:30 IST | Sat 28 Nov 02:36 IST | [phase-4](docs/gates/phase-4.md) |
 | 5 | API, stats, world flags | MUST | passed | Sat 28 Nov 14:00 IST | Fri 27 Nov 22:53 IST | [phase-5](docs/gates/phase-5.md) |
 | 6 | Mayor agent | MUST | building | Sat 28 Nov 17:00 IST | — (gate PENDING: automated + live ✅, waiting for H1) | [phase-6](docs/gates/phase-6.md) |
 | 7 | Official Production run | MUST | todo | Sat 28 Nov 18:30 IST | — | — |
@@ -35,6 +35,13 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:26 IST
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-28 02:36 IST — Phase 4 passed
+- Built: real LLM citizens (citizen-v2, persona v2, budget repair, realism report). Details in the 02:26 entry and D-022 to D-024 and D-028.
+- Gate: 358/358 automated · live: pass (20 citizens in Development) · human: H1 ✓ (the 10 decisions of the 40-citizen tuning run), H2 ✓ (conversions in the Development experiment, screenshots in docs/screenshots/)
+- Decisions: D-022, D-023, D-024, D-028
+- Problems / fixes: none new.
+- Next: Phase 6 gate with H1, then generic scenarios and Phase 7 (the user approved all remaining phases in chat).
+
 ### 2026-11-28 02:26 IST — Phases 4 and 6 in progress (realism and Mayor fixes from review)
 - Built:
   - **Phase 4 realism (D-028):** persona v2 adds `visit_intent` (140/160/100, own random stream, so v1 traits are unchanged). The persona card is plain language and the prompt is now citizen-v2. A cart over budget gets one neutral repair, and if it's still over it becomes an `over_budget` error (counted per variant, stored per decision; older DBs migrated). Confidence is left out of stats and the memo. A variant-blind realism report is in run.json, `flagtown run` (pooled table for live Development runs) and `flagtown decisions`.
