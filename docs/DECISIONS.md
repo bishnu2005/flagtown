@@ -388,3 +388,35 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
   8. **No overclaiming.** The first `mayor-v2` live memo said the local data "strongly favors" a menu while the credible intervals overlapped, and it called them "confidence intervals". Until Flagsmith calls a winner, the narrative is now rejected and regenerated if it uses certainty words ("strongly", "clearly", "significantly", "proves", "outperforms", "strong lead/evidence", …). "Confidence interval" is always rejected, since these are credible intervals. The prompt says so too, and the template never uses those words. Tests cover all of this.
   9. **The verdict must name the direction.** The next live memo's verdict gave only the uncertainty ("no official winner yet, and the credible intervals overlap"). Now, unless the menus tied, a verdict that doesn't name the menu that converted more (or Flagsmith's winner) is rejected and regenerated (`direction_missing`). The prompt says so too.
   10. **`flagtown results fetch` stays.** Its endpoint was verified against the Development experiment (D-026). The new live test fetches it and checks n/sum consistency and the experiment id. It matched the user's dashboard screenshot exactly (11/19 and 13/19, as of 2026-11-27 17:14 UTC).
+
+## D-030 Generic scenarios: any A/B test is a scenario pack — 2026-11-28 03:30 IST
+- **Context:** The user asked for a generic design, not just the chai-stall case study, "so that any test case can be checked", with tests for it.
+- **Decision:** A scenario is a **pack**, a folder `backend/flagtown/scenarios/<key>/` with:
+  - `scenario.yaml`:
+    - the experiment: name, hypothesis, flag, metric event, split, rollout, and the two variants with Flagsmith keys and layouts;
+    - the page: languages, all text, load notes, currency, and items with prices and sections;
+    - the persona-card lines, the reason tags, the Mayor's follow-up ideas, and an optional bundle (word plus the truth about its price).
+  - `citizen_prompt.md`: that scenario's system prompt and user template.
+  - **Generic code:** the renderer (a featured hero plus ordered sections), the prompt builder (card lines filled from a shared phrase vocabulary), the strict decision schema (a per-pack `Literal` of its tags), the gateways (`get_experiment_flag(…, feature=, variants=)`), the mock decider (Kulhad's own rules, or generic ones), the runner (a scenario per run), stats, the realism report, the Mayor (facts, quotes, bundle claims, follow-ups, set-winner flag), official results (variant names checked against the run's pack), provisioning (`--scenario`), the doctor, the API and the CLI.
+  - **New surface:**
+    - `GET /api/scenarios` and `GET /api/config?scenario=`, plus `scenario` in `POST /api/runs`;
+    - `flagtown scenarios`, `flagtown run --scenario`, `flagtown provision --scenario`;
+    - a `SCENARIO` setting, the default pack (`kulhad_corner`);
+    - `run.json` now records `scenario` and `scenario_sha256`.
+  - **Fairness is enforced when a pack loads:** both variants must show exactly the same items at the same prices, and only order and prominence may differ. Malformed packs are refused with a clear error, and 11 such cases are tested.
+- **The official experiment is unchanged for its citizens.**
+  - The Kulhad pack reproduces citizen-v2 byte for byte: the prompt file moved unchanged (sha256 `6318c579…`), the render fingerprint matches (`ebad06b5…`), and all 32 rendered pages (2 variants × 2 languages × banner on/off × 4 networks) match.
+  - The baseline is recorded in `tests/fixtures/kulhad_baseline.json` and checked by a test, so the decisions reviewed in Phase 4 stay valid.
+- **The second pack:** `data_recharge` (QuickRecharge), testing "Recommended-first recharge" against a plain list of plans.
+  - It has its own flag (`recharge_page_layout`), metric (`recharge`), 6 packs, 14 reason tags, a persona card without food traits, its own prompt (`recharge-v1`), follow-up ideas, and no bundle.
+  - It's run end to end in tests: mock run, events, stats, Mayor memo and proposals, API and provisioning dry run.
+- **Renames that come with it:**
+  - The realism report's `combo_saves_money_claims` becomes `bundle_saves_money_claims`, plus `bundle_word`.
+  - The facts' `combo_cheaper_beliefs` becomes `bundle_cheaper_beliefs`.
+  - The Kulhad bundle's claim reads "costs the same as its parts", so the memo text is unchanged.
+  - Tests were renamed accordingly; no assertion was loosened.
+- **Limits, stated plainly:**
+  - The citizen's decision is still `add_to_cart | leave`, where `add_to_cart` means the pack's conversion action.
+  - Layouts are "a featured hero plus ordered sections". Other page shapes need renderer code.
+  - The population (persona v2) is shared, and each pack chooses which traits its card describes.
+  - The festival and language flags and the segments are shared world configuration.

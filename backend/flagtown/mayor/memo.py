@@ -345,9 +345,10 @@ def _surprise_sentence(facts: dict[str, Any]) -> str:
             f"{found['tag']} came up {c[control]} times among the {d[control]} citizens who saw "
             f"{control}, against {c[treatment]} times among the {d[treatment]} who saw {treatment}."
         )
-    believers = local["combo_cheaper_beliefs"]["total"]
-    if believers:
-        return f"{believers} citizens believed the combo was cheaper than its parts."
+    bundle = facts.get("bundle")
+    believers = local["bundle_cheaper_beliefs"]["total"]
+    if bundle and believers:
+        return f"{believers} citizens believed the {bundle['word']} was cheaper than it is."
     return "Nothing in particular stood out between the two menus in this run."
 
 
@@ -502,9 +503,10 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
     lines.append("")
     for v in (control, treatment):
         for quote in facts["quotes"][v]:
+            bundle = facts.get("bundle")
             label = (
-                " ⚠️ false price claim: the combo costs the same as its parts"
-                if quote.get("false_price_claim")
+                f" ⚠️ false price claim: the {bundle['word']} {bundle['claim']}"
+                if quote.get("false_price_claim") and bundle
                 else ""
             )
             lines.append(
@@ -517,7 +519,8 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
     pushy = local["guardrail"]["felt_pushy_pct"]
     decided = local["guardrail"]["decided"]
     quality = local["quality"]
-    believers = local["combo_cheaper_beliefs"]
+    believers = local["bundle_cheaper_beliefs"]
+    bundle = facts.get("bundle")
 
     def pushy_cell(v: str) -> str:
         n = decided[v]
@@ -534,9 +537,15 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
         f"{quality['budget_repairs'][treatment]} repaired once, "
         f"{quality['over_budget_errors'][treatment]} still over (over-budget carts are errors, "
         "never decisions)",
-        f"- {believers['total']} citizens believed the combo was cheaper; it costs the same as "
-        f"its parts ({control} {believers['by_variant'][control]}, {treatment} "
-        f"{believers['by_variant'][treatment]}).",
+        *(
+            [
+                f"- {believers['total']} citizens believed the {bundle['word']} was cheaper; it "
+                f"{bundle['claim']} ({control} {believers['by_variant'][control]}, {treatment} "
+                f"{believers['by_variant'][treatment]})."
+            ]
+            if bundle
+            else []
+        ),
         "",
         "## Caveats",
         "",

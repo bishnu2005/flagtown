@@ -34,7 +34,7 @@ import structlog
 from flagtown import git_sha
 from flagtown.agents.citizen_schema import Decider
 from flagtown.agents.llm import LLMClient, TokenBudget
-from flagtown.agents.mock import MockDecider
+from flagtown.agents.mock import mock_decider_for
 from flagtown.agents.prompt import render_fingerprint
 from flagtown.config import FLAGSMITH_ENVS, Settings
 from flagtown.core.clock import iso_now
@@ -48,11 +48,12 @@ from flagtown.flags.gateway import FlagsmithGateway, GatewayRegistry
 from flagtown.flags.world import WorldPoller, WorldState
 from flagtown.personas.generator import DEFAULT_PATH, load_personas
 from flagtown.personas.schema import Persona
+from flagtown.scenarios import ScenarioPack, get_scenario
+from flagtown.scenarios import available as available_scenarios
 from flagtown.sim.engine import RunContext, visit
-from flagtown.sim.realism import realism_report
+from flagtown.sim.realism import bundle_word, realism_report
 from flagtown.sim.replay import find_recording
 from flagtown.sim.stats import Outcome, compute_stats
-from flagtown.stall.scenario import KULHAD_CORNER
 from flagtown.store.models import RunRow
 from flagtown.store.repo import Repo
 
@@ -140,7 +141,7 @@ class RunManager:
         personas: list[Persona] | None = None,
         decider_factory: DeciderFactory | None = None,
         mock_gateway_factory: Callable[[str], FlagsmithGateway] | None = None,
-        scenario: Scenario = KULHAD_CORNER,
+        scenario: ScenarioPack | None = None,
         stats_interval_s: float = 2.0,
         mock_latency: tuple[float, float] = (0.05, 0.25),
         llm: LLMClient | None = None,
@@ -149,20 +150,20 @@ class RunManager:
         self.repo = repo
         self.bus = bus or EventBus()
         self.gateways = gateways or GatewayRegistry(settings)
-        self.scenario = scenario
+        self.scenario: ScenarioPack = scenario or get_scenario(settings.scenario)
         self.stats_interval_s = stats_interval_s
         self.mock_latency = mock_latency
         self.llm = llm or LLMClient(
             settings, budget=TokenBudget(settings.llm_daily_token_budget, repo.tokens_used_today)
         )
         self._people = personas
-        self._decider_factory = decider_factory or self._default_decider
+        self._custom_decider = decider_factory
         self._mock_gateway = mock_gateway_factory or (
             lambda env: FakeGateway(env, experiment_flag=settings.flagsmith_experiment_flag)
         )
         self._active: dict[str, Run] = {}
         self._runs: dict[str, Run] = {}
-        self._render_sha: str | None = None
+        self._render_shas: dict[str, str] = {}
 
     # ------------------------------------------------------------------ lookup
 
@@ -172,12 +173,33 @@ class RunManager:
             self._people = load_personas()
         return self._people
 
+    def render_sha256(self, scenario: ScenarioPack) -> str:
+        """Hash of exactly what every citizen is sent in this scenario (D-024), once per process."""
+        if scenario.key not in self._render_shas:
+            self._render_shas[scenario.key] = render_fingerprint(self.people, scenario)
+        return self._render_shas[scenario.key]
+
     @property
     def prompt_render_sha256(self) -> str:
-        """Hash of exactly what every citizen is sent (D-024), computed once per process."""
-        if self._render_sha is None:
-            self._render_sha = render_fingerprint(self.people, self.scenario)
-        return self._render_sha
+        return self.render_sha256(self.scenario)
+
+    def _pack(self, key: str) -> ScenarioPack:
+        if key not in available_scenarios():
+            raise FlagTownError(
+                f"unknown scenario {key!r}; available: {', '.join(available_scenarios())}",
+                code="bad_request",
+                status_code=400,
+            )
+        return get_scenario(key)
+
+    def scenario_for(self, run_id: str) -> ScenarioPack:
+        """The pack a stored run used (the default one for runs from before D-030)."""
+        run = self._runs.get(run_id)
+        if run is not None:
+            return run.scenario
+        row = self.repo.get_run(run_id)
+        key = row.scenario if row is not None else self.scenario.key
+        return get_scenario(key) if key in available_scenarios() else self.scenario
 
     def recorded_meta(self, run_id: str) -> dict[str, Any]:
         """The run's run.json, or {} if it hasn't been written."""
@@ -210,15 +232,17 @@ class RunManager:
 
     # ------------------------------------------------------------------ deciders and budget
 
-    def _default_decider(self, mode: str, environment: str, settings: Settings) -> Decider:
-        if mode == "mock" or settings.llm_provider == "mock":
-            return MockDecider(environment, latency=self.mock_latency)  # refuses non-dev (A6)
+    def _decider_for(self, mode: str, environment: str, scenario: ScenarioPack) -> Decider:
+        if self._custom_decider is not None:
+            return self._custom_decider(mode, environment, self.settings)
+        if mode == "mock" or self.settings.llm_provider == "mock":
+            return mock_decider_for(scenario, environment, latency=self.mock_latency)  # A6 checks
         from flagtown.agents.citizen import LLMDecider
 
-        return LLMDecider(settings, environment, self.llm, self.scenario)
+        return LLMDecider(self.settings, environment, self.llm, scenario)
 
     def _check_budget(self, decider: Decider, citizens: int) -> None:
-        if isinstance(decider, MockDecider):
+        if getattr(decider, "is_mock", False):
             return
         self.llm.budget.refresh()
         remaining = self.llm.budget.remaining()
@@ -258,13 +282,15 @@ class RunManager:
         mode: str,
         *,
         spawn_interval_ms: int | None = None,
+        scenario: str | None = None,
     ) -> Run:
         self._check_start(environment, mode)
         if not 1 <= population_size <= len(self.people):
             raise FlagTownError(
                 f"population_size must be 1–{len(self.people)}", code="bad_request", status_code=400
             )
-        decider = self._decider_factory(mode, environment, self.settings)
+        pack = self.scenario if scenario is None else self._pack(scenario)
+        decider = self._decider_for(mode, environment, pack)
         self._check_budget(decider, population_size)
         gateway = (
             self._mock_gateway(environment) if mode == "mock" else self.gateways.get(environment)
@@ -285,7 +311,7 @@ class RunManager:
             channel=self.bus.open(run_id, folder / "events.jsonl"),
             gateway=gateway,
             decider=decider,
-            scenario=self.scenario,
+            scenario=pack,
             budgets=self.budgets,
         )
         self.repo.create_run(
@@ -293,7 +319,7 @@ class RunManager:
                 run_id=run_id,
                 environment=environment,
                 mode=mode,
-                scenario=self.scenario.key,
+                scenario=pack.key,
                 status=run.status,
                 population_size=population_size,
                 model=decider.model,
@@ -314,7 +340,8 @@ class RunManager:
         if row.status not in ("paused", "stopped"):
             raise RunConflict(f"{run_id} is {row.status}; only paused or stopped runs can resume.")
         self._check_start(row.environment, row.mode)
-        decider = self._decider_factory(row.mode, row.environment, self.settings)
+        pack = self.scenario_for(run_id)
+        decider = self._decider_for(row.mode, row.environment, pack)
         if (decider.model, decider.prompt_sha256) != (row.model, row.prompt_sha256):
             raise IntegrityError(
                 f"{run_id} ran with model {row.model} and prompt {str(row.prompt_sha256)[:12]}…; "
@@ -322,10 +349,10 @@ class RunManager:
                 "Start a new run instead of mixing them (A6)."
             )
         recorded = self.recorded_meta(run_id).get("prompt_render_sha256")
-        if recorded != self.prompt_render_sha256:
+        if recorded != self.render_sha256(pack):
             raise IntegrityError(
                 f"{run_id}'s citizens were sent differently worded prompts (render fingerprint "
-                f"{str(recorded)[:12]}…, now {self.prompt_render_sha256[:12]}…). "
+                f"{str(recorded)[:12]}…, now {self.render_sha256(pack)[:12]}…). "
                 "Start a new run instead of mixing them (A6)."
             )
         previous = self.repo.outcomes(run_id)
@@ -350,7 +377,7 @@ class RunManager:
             channel=self.bus.open(run_id, self.recording_path(run_id)),
             gateway=gateway,
             decider=decider,
-            scenario=self.scenario,
+            scenario=pack,
             created_at=row.created_at,
             resumed=True,
             budgets=self.budgets,
@@ -483,7 +510,7 @@ class RunManager:
             run.gateway,
             run.decider,
             run.scenario,
-            self.settings.flagsmith_metric_event,
+            run.scenario.experiment.metric_event,
         )
         stats_task = asyncio.create_task(self._stats_loop(run), name=f"stats:{run.run_id}")
         await self._start_world(run)
@@ -548,14 +575,15 @@ class RunManager:
             "config": {
                 "spawn_interval_ms": run.spawn_interval_ms,
                 "stats_interval_s": self.stats_interval_s,
-                "metric_event": self.settings.flagsmith_metric_event,
-                "experiment_flag": self.settings.flagsmith_experiment_flag,
+                "metric_event": run.scenario.experiment.metric_event,
+                "experiment_flag": run.scenario.experiment.flag,
                 "llm_provider": self.settings.llm_provider,
                 "llm_max_tokens": self.settings.llm_max_tokens,
             },
             "temperature": run.decider.temperature,
             "prompt_sha256": run.decider.prompt_sha256,
-            "prompt_render_sha256": self.prompt_render_sha256,
+            "prompt_render_sha256": self.render_sha256(run.scenario),
+            "scenario_sha256": run.scenario.sha256,
             "persona_file": DEFAULT_PATH.name,
             "persona_sha256": persona_file_sha256(),
             "git_sha": git_sha(),
@@ -563,7 +591,9 @@ class RunManager:
             "error": run.error,
             "world": {"initial": run.world_initial, "changes": run.world_changes},
             "totals": totals or {},
-            "realism": realism_report(run.outcomes, self.people),  # variant-blind (D-028)
+            "realism": realism_report(  # variant-blind (D-028)
+                run.outcomes, self.people, bundle_word=bundle_word(run.scenario)
+            ),
         }
         path = Path(self.settings.runs_dir) / run.run_id / "run.json"
         path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

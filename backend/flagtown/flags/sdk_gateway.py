@@ -84,13 +84,20 @@ class SdkGateway:
         flags = await asyncio.to_thread(self._client.get_identity_flags, identifier, dict(traits))
         return self._menu_flags(flags)
 
-    async def get_experiment_flag(self, identifier: str, traits: Traits) -> Assignment:
-        feature = self._settings.flagsmith_experiment_flag
+    async def get_experiment_flag(
+        self,
+        identifier: str,
+        traits: Traits,
+        *,
+        feature: str | None = None,
+        variants: Sequence[str] | None = None,
+    ) -> Assignment:
+        flag = feature or self._settings.flagsmith_experiment_flag
         served = await asyncio.to_thread(
             self._then_deliver,
-            lambda: self._client.get_experiment_flag(feature, identifier, dict(traits)),
+            lambda: self._client.get_experiment_flag(flag, identifier, dict(traits)),
         )
-        return self._assignment(identifier, served)
+        return self._assignment(identifier, served, tuple(variants or VARIANTS))
 
     async def get_environment_flags(self) -> MenuFlags:
         flags = await asyncio.to_thread(self._client.get_environment_flags)
@@ -116,7 +123,9 @@ class SdkGateway:
 
     # ------------------------------------------------------------------ mapping
 
-    def _assignment(self, identifier: str, served: Any) -> Assignment:
+    def _assignment(
+        self, identifier: str, served: Any, variants: tuple[str, ...] = VARIANTS
+    ) -> Assignment:
         def excluded(reason: str) -> Assignment:
             flag = served if isinstance(served, Flag) else None
             experiment = flag.experiment if flag else None
@@ -138,7 +147,7 @@ class SdkGateway:
             return excluded(ExclusionReason.NOT_IN_EXPERIMENT)
         if served.variant is None:
             return excluded(ExclusionReason.NO_VARIANT)
-        if served.value not in VARIANTS:
+        if served.value not in variants:
             log.warning(
                 "flags.unknown_variant_value", identifier=identifier, value=str(served.value)
             )

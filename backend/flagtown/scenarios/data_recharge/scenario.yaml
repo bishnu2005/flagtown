@@ -1,0 +1,124 @@
+# QuickRecharge: a second, unrelated scenario pack. It shows the engine is generic: a prepaid
+# recharge page, its own flag, metric, items, reason tags, persona card and prompt. Nothing in
+# the engine knows about it beyond this folder.
+key: data_recharge
+name: QuickRecharge
+description: a prepaid mobile recharge page
+mock: generic
+
+experiment:
+  name: Recommended-first recharge
+  hypothesis: >-
+    If QuickRecharge leads with one recommended data pack instead of listing every pack by size,
+    more visitors will recharge, because one clear suggestion takes less effort than comparing
+    packs — especially for visitors in a hurry or on slow connections.
+  flag: recharge_page_layout
+  metric_event: recharge
+  split: 50/50
+  rollout_percent: 100
+  audience: everyone
+  variants:
+    - value: plans_list
+      flagsmith_key: control
+      role: control
+      description: Data packs, then talk-time packs, each with Recharge
+      layout:
+        sections: [data_packs, talktime]
+    - value: recommended_first
+      flagsmith_key: recommended_first
+      role: treatment
+      description: A "Recommended ⭐" hero with one data pack and one-tap Recharge now, then the rest
+      layout:
+        featured: {title: recommended, item: data_2gb_2d, cta: recharge_now}
+        sections: [data_packs, talktime]
+
+page:
+  languages: [en, hi]
+  currency: "₹"
+  title: title
+  add: add
+  text:
+    title: {en: "QUICKRECHARGE · prepaid packs", hi: "क्विकरिचार्ज · प्रीपेड पैक"}
+    recommended: {en: "Recommended ⭐", hi: "सुझाया गया ⭐"}
+    data_packs: {en: "Data packs", hi: "डेटा पैक"}
+    talktime: {en: "Talk time", hi: "टॉक टाइम"}
+    add: {en: "Recharge", hi: "रिचार्ज करें"}
+    recharge_now: {en: "Recharge now", hi: "अभी रिचार्ज करें"}
+  load_note: "(The page took {duration} to load on your {label} connection.)"
+  load_notes:
+    2g: {duration: about 12 seconds, label: 2G}
+    3g: {duration: about 6 seconds, label: 3G}
+    4g: {duration: about 2 seconds, label: 4G}
+    wifi: {duration: about 1 second, label: Wi-Fi}
+  default_network: 4g
+
+items:
+  - id: data_1gb_1d
+    section: data_packs
+    price: 19
+    name: {en: "1 GB for 1 day", hi: "1 GB, 1 दिन"}
+    description: {en: "A quick top-up for today", hi: "आज के लिए जल्दी टॉप-अप"}
+  - id: data_2gb_2d
+    section: data_packs
+    price: 29
+    name: {en: "2 GB for 2 days", hi: "2 GB, 2 दिन"}
+    description: {en: "Enough for a busy weekend", hi: "व्यस्त वीकेंड के लिए काफ़ी"}
+  - id: data_6gb_7d
+    section: data_packs
+    price: 69
+    name: {en: "6 GB for 7 days", hi: "6 GB, 7 दिन"}
+    description: {en: "A week of browsing and video", hi: "एक हफ़्ते की ब्राउज़िंग और वीडियो"}
+  - id: data_15gb_28d
+    section: data_packs
+    price: 149
+    name: {en: "15 GB for 28 days", hi: "15 GB, 28 दिन"}
+    description: {en: "The whole month covered", hi: "पूरा महीना"}
+  - id: talk_20
+    section: talktime
+    price: 20
+    name: {en: "Talk time pack", hi: "टॉक टाइम पैक"}
+    description: {en: "Calls to any network", hi: "किसी भी नेटवर्क पर कॉल"}
+  - id: talk_50
+    section: talktime
+    price: 50
+    name: {en: "Big talk time pack", hi: "बड़ा टॉक टाइम पैक"}
+    description: {en: "More calls to any network", hi: "किसी भी नेटवर्क पर ज़्यादा कॉल"}
+
+reason_tags:
+  - fits_budget
+  - over_budget
+  - easy_choice
+  - too_many_choices
+  - good_value
+  - poor_value
+  - not_needed
+  - no_time
+  - slow_page
+  - liked_item
+  - felt_pushy
+  - unclear_menu
+  - language_friendly
+  - other
+
+prompt:
+  file: citizen_prompt.md
+  version: recharge-v1
+  card:
+    - "You are {name}, {article} {age}-year-old {occupation}."
+    - "You have ₹{budget} you could put towards a recharge and don't like spending all of it. {sensitivity}"
+    - "{Time}. {deciding}"
+    - "{intent}"
+    - "You're using {device} on {network}."
+    - "You read {language} most comfortably."
+
+followup:
+  flag: recharge_page_layout_v2
+  ideas:
+    over_budget: {key: small_pack_first, idea: "the cheapest pack shown first"}
+    too_many_choices: {key: three_packs, idea: "only three packs, the rest behind a See all link"}
+    slow_page: {key: lite_page, idea: "a text-only page for slow connections"}
+    not_needed: {key: remind_later, idea: "a remind-me-later button instead of a pack"}
+    felt_pushy: {key: plain_list, idea: "the recommended pack kept in the list without the hero"}
+    unclear_menu: {key: validity_labels, idea: "each pack's validity in plain words under it"}
+    poor_value: {key: per_day_price, idea: "each pack's price per day beside it"}
+    no_time: {key: repeat_last, idea: "a one-tap repeat-last-recharge button"}

@@ -1,0 +1,147 @@
+# Kulhad Corner: the experiment FlagTown's official run uses (B3, B10). Frozen at pre-registration.
+key: kulhad_corner
+name: Kulhad Corner
+description: a small online chai stall menu
+mock: kulhad
+
+experiment:
+  name: Combo-first menu
+  hypothesis: >-
+    If Kulhad Corner's menu leads with a featured, one-tap "Chai + Samosa ₹30" combo instead of
+    listing items à la carte, more visitors will add something to their cart, because one bundled
+    decision takes less effort than combining items — especially for budget-conscious and
+    time-pressed visitors.
+  flag: stall_menu_layout
+  metric_event: add_to_cart
+  split: 50/50
+  rollout_percent: 100
+  audience: everyone
+  variants:
+    - value: a_la_carte
+      flagsmith_key: control
+      role: control
+      description: Chai → Snacks → Combos, each item with Add
+      layout:
+        sections: [chai, snacks, combos]
+    - value: combo_first
+      flagsmith_key: combo_first
+      role: treatment
+      description: A "Today's pick ⭐" hero with the one-tap ₹30 combo, then Chai → Snacks
+      layout:
+        featured: {title: featured, item: combo_chai_samosa, cta: add_combo}
+        sections: [chai, snacks]
+
+page:
+  languages: [en, hi]
+  currency: "₹"
+  title: title
+  add: add
+  text:
+    title: {en: "KULHAD CORNER · chai & snacks", hi: "कुल्हड़ कॉर्नर · चाय और नाश्ता"}
+    featured: {en: "Today's pick ⭐", hi: "आज की पसंद ⭐"}
+    chai: {en: "Chai", hi: "चाय"}
+    snacks: {en: "Snacks", hi: "नाश्ता"}
+    combos: {en: "Combos", hi: "कॉम्बो"}
+    add: {en: "Add", hi: "जोड़ें"}
+    add_combo: {en: "Add combo", hi: "कॉम्बो जोड़ें"}
+  load_note: "(The page took {duration} to load on your {label} connection.)"
+  load_notes:
+    2g: {duration: about 12 seconds, label: 2G}
+    3g: {duration: about 6 seconds, label: 3G}
+    4g: {duration: about 2 seconds, label: 4G}
+    wifi: {duration: about 1 second, label: Wi-Fi}
+  default_network: 4g
+
+items:
+  - id: cutting_chai
+    section: chai
+    price: 15
+    name: {en: "Cutting chai", hi: "कटिंग चाय"}
+    description: {en: "Half glass of strong ginger chai", hi: "आधा गिलास कड़क अदरक वाली चाय"}
+  - id: masala_chai
+    section: chai
+    price: 20
+    name: {en: "Masala chai", hi: "मसाला चाय"}
+    description: {en: "Chai with fresh spices", hi: "ताज़े मसाले वाली चाय"}
+  - id: elaichi_chai
+    section: chai
+    price: 20
+    name: {en: "Elaichi chai", hi: "इलायची चाय"}
+    description: {en: "Cardamom chai, lightly sweet", hi: "इलायची वाली हल्की मीठी चाय"}
+  - id: filter_coffee
+    section: chai
+    price: 20
+    name: {en: "Filter coffee", hi: "फ़िल्टर कॉफ़ी"}
+    description: {en: "South Indian filter coffee", hi: "दक्षिण भारतीय फ़िल्टर कॉफ़ी"}
+  - id: samosa
+    section: snacks
+    price: 15
+    name: {en: "Samosa", hi: "समोसा"}
+    description: {en: "Hot potato samosa", hi: "गरमा-गरम आलू समोसा"}
+  - id: vada_pav
+    section: snacks
+    price: 20
+    name: {en: "Vada pav", hi: "वड़ा पाव"}
+    description: {en: "Mumbai vada pav with chutney", hi: "चटनी के साथ मुंबई वड़ा पाव"}
+  - id: bun_maska
+    section: snacks
+    price: 25
+    name: {en: "Bun maska", hi: "बन मस्का"}
+    description: {en: "Soft bun with butter", hi: "मक्खन लगा नरम बन"}
+  - id: poha
+    section: snacks
+    price: 30
+    name: {en: "Poha", hi: "पोहा"}
+    description: {en: "Light poha with peanuts", hi: "मूंगफली वाला हल्का पोहा"}
+  - id: combo_chai_samosa
+    section: combos
+    price: 30
+    name: {en: "Chai + Samosa combo", hi: "चाय + समोसा कॉम्बो"}
+    description: {en: "Cutting chai with a hot samosa", hi: "कटिंग चाय के साथ गरम समोसा"}
+
+reason_tags:
+  - fits_budget
+  - over_budget
+  - easy_choice
+  - too_many_choices
+  - good_value
+  - poor_value
+  - not_hungry
+  - wants_coffee
+  - no_time
+  - slow_page
+  - liked_item
+  - felt_pushy
+  - unclear_menu
+  - language_friendly
+  - curious_banner
+  - other
+
+prompt:
+  file: citizen_prompt.md
+  version: citizen-v2
+  card:
+    - "You are {name}, {article} {age}-year-old {occupation}."
+    - "You have ₹{budget} on you and don't like spending all of it. {sensitivity}"
+    - "{hunger}, and {time}. {deciding}"
+    - "{intent}"
+    - "You're using {device} on {network}."
+    - "You read {language} most comfortably. You eat {diet}, and {tea}."
+
+followup:
+  flag: stall_menu_layout_v2
+  ideas:
+    over_budget: {key: budget_pick, idea: "a cheap single item (cutting chai or a samosa) shown first"}
+    poor_value: {key: price_breakdown, idea: "the combo shown with its parts' prices beside it"}
+    too_many_choices: {key: short_menu, idea: "only the top picks first, the rest behind a See all link"}
+    unclear_menu: {key: clear_labels, idea: "a one-line description under every item"}
+    slow_page: {key: lite_menu, idea: "a text-only menu for slow connections"}
+    wants_coffee: {key: coffee_combo, idea: "a filter coffee and samosa combo at its parts' price"}
+    no_time: {key: quick_reorder, idea: "a one-tap same-again button"}
+    not_hungry: {key: drinks_first, idea: "drinks listed before snacks"}
+    felt_pushy: {key: soft_highlight, idea: "the combo kept in the list without the hero banner"}
+
+bundle:
+  item: combo_chai_samosa
+  word: combo
+  claim: costs the same as its parts

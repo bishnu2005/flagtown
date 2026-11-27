@@ -22,7 +22,8 @@ Error codes include `validation_error` (422), `bad_request` (400), `not_found` /
 | Endpoint | Summary | Query parameters | Request body | Response |
 |---|---|---|---|---|
 | `GET /api/health` | Liveness and configuration status | — | — | 200 `HealthResponse` |
-| `GET /api/config` | Experiment, flags, prompt and model | — | — | 200 `ConfigResponse` |
+| `GET /api/scenarios` | The scenario packs a run can use | — | — | 200 `list[ScenarioInfo]` |
+| `GET /api/config` | Experiment, flags, prompt and model | `scenario`: string or null | — | 200 `ConfigResponse` |
 | `GET /api/citizens` | Citizens, with their computed segments | `limit`: integer, default 50, ≥1, ≤400<br>`offset`: integer, default 0, ≥0<br>`segment`: string or null | — | 200 `CitizenPage` |
 | `GET /api/citizens/{citizen_id}` | One citizen and every decision they made | — | — | 200 `CitizenDetail` |
 | `GET /api/runs` | List runs, newest first | — | — | 200 `list[RunSummary]` |
@@ -514,6 +515,20 @@ The official result: typed in from the dashboard, or fetched from Flagsmith's AP
 | `ended_at` | string or null | yes |  |
 | `counts` | object | yes |  |
 
+### `ScenarioInfo`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `key` | string | yes |  |
+| `name` | string | yes |  |
+| `description` | string | yes |  |
+| `experiment` | string | yes |  |
+| `flag` | string | yes |  |
+| `metric_event` | string | yes |  |
+| `variants` | list[string] | yes |  |
+| `items` | integer | yes |  |
+| `sha256` | string | yes |  |
+
 ### `StartRunRequest`
 
 | Field | Type | Required | Notes |
@@ -521,6 +536,7 @@ The official result: typed in from the dashboard, or fetched from Flagsmith's AP
 | `environment` | "development" / "production" / "calibration" | yes |  |
 | `population_size` | integer | yes | ≥1.0; ≤400.0 |
 | `mode` | "live" / "mock" | yes |  |
+| `scenario` | string or null | no | A scenario pack key (GET /api/scenarios); default: the configured one |
 
 ### `StartRunResponse`
 

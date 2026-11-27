@@ -9,9 +9,10 @@ never as a decision.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cache
 from typing import Any, Literal, Protocol, get_args
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, create_model, field_validator
 
 from flagtown.core.errors import FlagTownError
 from flagtown.core.scenario import RenderedPage
@@ -50,23 +51,39 @@ def _max_words(limit: int):
     return check
 
 
-class CitizenDecision(BaseModel):
+class DecisionBase(BaseModel):
+    """The decision every scenario shares. Each pack narrows `reason_tags` to its own tags."""
+
     model_config = ConfigDict(extra="forbid")
 
     glance_thought: str
-    decision: Literal["add_to_cart", "leave"]
+    decision: Literal["add_to_cart", "leave"]  # add_to_cart = the scenario's conversion action
     items: list[str] = Field(default_factory=list)
     final_thought: str
-    reason_tags: list[ReasonTag] = Field(min_length=1, max_length=3)
+    reason_tags: list[str] = Field(min_length=1, max_length=3)
     confidence: float = Field(ge=0, le=1)
 
     _glance = field_validator("glance_thought")(_max_words(14))
     _final = field_validator("final_thought")(_max_words(18))
 
 
+@cache
+def decision_model(tags: tuple[str, ...]) -> type[DecisionBase]:
+    """The strict decision schema for one scenario: its reason tags are the only ones allowed."""
+    tag = Literal.__getitem__(tags)  # type: ignore[attr-defined]
+    return create_model(
+        "CitizenDecision",
+        __base__=DecisionBase,
+        reason_tags=(list[tag], Field(min_length=1, max_length=3)),  # type: ignore[valid-type]
+    )
+
+
+CitizenDecision = decision_model(REASON_TAGS)  # Kulhad Corner's tags (the official scenario)
+
+
 @dataclass(frozen=True)
 class DecisionResult:
-    decision: CitizenDecision
+    decision: DecisionBase
     latency_ms: int
     usage: dict[str, Any] | None = None
     attempts: int = 1

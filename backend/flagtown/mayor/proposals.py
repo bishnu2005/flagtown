@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from flagtown.core.errors import FlagTownError
+from flagtown.scenarios import DEFAULT_SCENARIO, FollowupSpec, get_scenario
 
 KINDS = ("set_winner_value", "create_followup_flag", "toggle_flag")
 STATUSES = ("pending", "approved", "rejected", "executed", "failed")
@@ -39,22 +40,15 @@ TRANSITIONS = frozenset(
     }
 )
 
-# Leave reason → (variant key, idea). No digits in the ideas: they end up in the memo, whose
-# numbers must all come from the facts.
-FOLLOWUP_IDEAS: dict[str, tuple[str, str]] = {
-    "over_budget": ("budget_pick", "a cheap single item (cutting chai or a samosa) shown first"),
-    "poor_value": ("price_breakdown", "the combo shown with its parts' prices beside it"),
-    "too_many_choices": ("short_menu", "only the top picks first, the rest behind a See all link"),
-    "unclear_menu": ("clear_labels", "a one-line description under every item"),
-    "slow_page": ("lite_menu", "a text-only menu for slow connections"),
-    "wants_coffee": ("coffee_combo", "a filter coffee and samosa combo at its parts' price"),
-    "no_time": ("quick_reorder", "a one-tap same-again button"),
-    "not_hungry": ("drinks_first", "drinks listed before snacks"),
-    "felt_pushy": ("soft_highlight", "the combo kept in the list without the hero banner"),
-}
-
-
-FOLLOWUP_FLAG = "stall_menu_layout_v2"
+# The official scenario's follow-up (its pack holds the ideas). Leave reason → (variant key, idea).
+# No digits in the ideas: they end up in the memo, whose numbers must all come from the facts.
+_DEFAULT_FOLLOWUP: FollowupSpec | None = get_scenario(DEFAULT_SCENARIO).spec.followup
+FOLLOWUP_IDEAS: dict[str, tuple[str, str]] = (
+    {tag: (i.key, i.idea) for tag, i in _DEFAULT_FOLLOWUP.ideas.items()}
+    if _DEFAULT_FOLLOWUP
+    else {}
+)
+FOLLOWUP_FLAG = _DEFAULT_FOLLOWUP.flag if _DEFAULT_FOLLOWUP else "followup"
 PROJECT_WIDE = "project (all environments, created off)"
 PROJECT_WIDE_KINDS = frozenset({"create_followup_flag"})  # Flagsmith features exist everywhere
 
@@ -194,16 +188,21 @@ def _toggle(
     )
 
 
-def _followup(facts: dict[str, Any], project_id: Any) -> ProposalDraft | None:
+def _followup(
+    facts: dict[str, Any], project_id: Any, followup: FollowupSpec | None
+) -> ProposalDraft | None:
+    if followup is None:
+        return None
+    ideas = {tag: (i.key, i.idea) for tag, i in followup.ideas.items()}
     counts: Counter[str] = Counter()
     for rows in facts["local"]["leave_reasons"].values():
         for row in rows:
             counts[row["tag"]] += row["count"]
-    ranked = [(tag, n) for tag, n in counts.most_common() if tag in FOLLOWUP_IDEAS][:3]
+    ranked = [(tag, n) for tag, n in counts.most_common() if tag in ideas][:3]
     if len(ranked) < 2:
         return None  # B15: 2–3 variants, so too few leave reasons means no proposal
-    name = FOLLOWUP_FLAG
-    keys = [FOLLOWUP_IDEAS[tag][0] for tag, _ in ranked]
+    name = followup.flag
+    keys = [ideas[tag][0] for tag, _ in ranked]
     commands = [
         Command(
             _cli(
@@ -240,8 +239,7 @@ def _followup(facts: dict[str, Any], project_id: Any) -> ProposalDraft | None:
             )
         )
     links = " ".join(
-        f"{FOLLOWUP_IDEAS[tag][0]} answers {tag} ({n} citizens left giving it): "
-        f"{FOLLOWUP_IDEAS[tag][1]}."
+        f"{ideas[tag][0]} answers {tag} ({n} citizens left giving it): {ideas[tag][1]}."
         for tag, n in ranked
     )
     return ProposalDraft(
@@ -310,14 +308,17 @@ def build_proposals(
     *,
     env_key: Callable[[str], str | None],
     festival_flag: str = "stall_festival_banner",
-    experiment_flag: str = "stall_menu_layout",
+    experiment_flag: str | None = None,
     project_id: Any = None,
+    followup: FollowupSpec | None = _DEFAULT_FOLLOWUP,
 ) -> list[ProposalDraft]:
+    """The proposals for one run's facts. Flag and follow-up ideas come from its scenario."""
     drafts: list[ProposalDraft] = []
-    winner = _set_winner(facts, env_key, experiment_flag)
+    flag = experiment_flag or facts["experiment"]["flag"]
+    winner = _set_winner(facts, env_key, flag)
     if winner is not None:
         drafts.append(winner)
-    followup = _followup(facts, project_id)
+    followup = _followup(facts, project_id, followup)
     if followup is not None:
         drafts.append(followup)
     if facts["run"]["environment"] == "development":

@@ -24,6 +24,9 @@ class StartRunRequest(BaseModel):
     environment: Literal["development", "production", "calibration"]
     population_size: int = Field(ge=1, le=400)
     mode: Literal["live", "mock"]
+    scenario: str | None = Field(
+        None, description="A scenario pack key (GET /api/scenarios); default: the configured one"
+    )
 
 
 class StartRunResponse(BaseModel):
@@ -78,7 +81,9 @@ def summary(manager: RunManager, run_id: str) -> RunSummary:
 @router.post("", status_code=201, response_model=StartRunResponse, summary="Start a run")
 async def start_run(body: StartRunRequest, request: Request) -> StartRunResponse:
     manager: RunManager = request.app.state.runs
-    run = await manager.start(body.environment, body.population_size, body.mode)
+    run = await manager.start(
+        body.environment, body.population_size, body.mode, scenario=body.scenario
+    )
     return StartRunResponse(run_id=run.run_id, status=run.status)
 
 
@@ -198,7 +203,7 @@ async def run_stats(
     stats = compute_stats(
         manager.repo.outcomes(run_id),
         segment=check_segment(segment),
-        variants=manager.scenario.variants,
+        variants=manager.scenario_for(run_id).variants,
         budgets=manager.budgets,
     )
     return RunStatsResponse(
@@ -275,9 +280,10 @@ async def run_decisions(
 ) -> DecisionPage:
     manager: RunManager = request.app.state.runs
     _require_run(manager, run_id)
-    if variant is not None and variant not in manager.scenario.variants:
+    variants = manager.scenario_for(run_id).variants
+    if variant is not None and variant not in variants:
         raise FlagTownError(
-            f"unknown variant {variant!r}; use one of: {', '.join(manager.scenario.variants)}",
+            f"unknown variant {variant!r}; use one of: {', '.join(variants)}",
             code="bad_request",
             status_code=400,
         )
@@ -320,12 +326,16 @@ async def run_decision(run_id: str, citizen_id: str, request: Request) -> Decisi
     menu = None
     person = next((p for p in manager.people if p.citizen_id == citizen_id), None)
     if outcome.variant is not None and person is not None:
-        menu = manager.scenario.render(
-            outcome.variant,
-            language=outcome.language or "en",
-            banner_text=outcome.banner_text,
-            network=person.traits.network,
-        ).menu
+        menu = (
+            manager.scenario_for(run_id)
+            .render(
+                outcome.variant,
+                language=outcome.language or "en",
+                banner_text=outcome.banner_text,
+                network=person.traits.network,
+            )
+            .menu
+        )
     return DecisionDetail(
         **_summary_fields(outcome),
         run_id=run_id,
@@ -355,6 +365,13 @@ async def record_flagsmith_result(
 ) -> FlagsmithResultOut:
     manager: RunManager = request.app.state.runs
     _require_run(manager, run_id)
+    unknown = body.unknown_variants(manager.scenario_for(run_id))
+    if unknown:
+        raise FlagTownError(
+            f"unknown variants {unknown} for this run's scenario",
+            code="validation_error",
+            status_code=422,
+        )
     result = _result_out(record_result(manager.repo, run_id, body))
     assert result is not None
     return result

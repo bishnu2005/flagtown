@@ -157,15 +157,14 @@ class MayorService:
         if run.status not in FINISHED:
             raise RunConflict(f"{run_id} is {run.status}; the Mayor briefs finished runs only.")
         s = self.settings
+        scenario = self.runs.scenario_for(run_id)
         facts = build_facts(
             run,
             self.repo.outcomes(run_id),
             self.runs.people,
-            self.runs.scenario,
+            scenario,
             result=self.repo.latest_flagsmith_result(run_id),
             world=self.runs.recorded_meta(run_id).get("world"),
-            experiment_flag=s.flagsmith_experiment_flag,
-            metric_event=s.flagsmith_metric_event,
         )
         memo_id = new_id("memo")
         facts["memo_id"] = memo_id
@@ -181,8 +180,9 @@ class MayorService:
             facts,
             env_key=env_key,
             festival_flag=s.flagsmith_festival_flag,
-            experiment_flag=s.flagsmith_experiment_flag,
+            experiment_flag=scenario.experiment.flag,
             project_id=s.flagsmith_project_id,
+            followup=scenario.spec.followup,
         )
         ids = [new_id("prop") for _ in drafts]
         facts["proposals"] = [d.describe(pid) for d, pid in zip(drafts, ids, strict=True)]

@@ -190,7 +190,7 @@ def test_quotes_skip_over_budget_and_contradicting_decisions_and_label_false_cla
     assert labelled == {claim}
     facts = facts_for(rows)
     memo = render_memo(facts, template_narrative(facts))
-    believers = facts["local"]["combo_cheaper_beliefs"]["total"]
+    believers = facts["local"]["bundle_cheaper_beliefs"]["total"]
     assert believers >= 1
     assert (
         f"{believers} citizens believed the combo was cheaper; it costs the same as its parts"

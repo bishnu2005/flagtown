@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -65,9 +66,13 @@ class FakeGateway:
         self.flush_count = 0
         self.closed = False
 
-    def bucket(self, identifier: str) -> str:
-        digest = hashlib.sha256(f"{self.experiment_flag}:{identifier}".encode()).digest()
-        return CONTROL_VALUE if int.from_bytes(digest[:8], "big") % 100 < 50 else TREATMENT_VALUE
+    def bucket(
+        self, identifier: str, feature: str | None = None, variants: Sequence[str] | None = None
+    ) -> str:
+        control, treatment = tuple(variants or (CONTROL_VALUE, TREATMENT_VALUE))
+        flag = feature or self.experiment_flag
+        digest = hashlib.sha256(f"{flag}:{identifier}".encode()).digest()
+        return control if int.from_bytes(digest[:8], "big") % 100 < 50 else treatment
 
     def set_festival_banner(self, enabled: bool, text: str | None = DEFAULT_BANNER_TEXT) -> None:
         self.festival_banner = FestivalBanner(enabled, text)
@@ -81,9 +86,17 @@ class FakeGateway:
         language = "hi" if self.traits[identifier].get("preferred_language") == "hi" else "en"
         return MenuFlags(language, self.festival_banner)
 
-    async def get_experiment_flag(self, identifier: str, traits: Traits) -> Assignment:
+    async def get_experiment_flag(
+        self,
+        identifier: str,
+        traits: Traits,
+        *,
+        feature: str | None = None,
+        variants: Sequence[str] | None = None,
+    ) -> Assignment:
         self.calls.append(Call("get_experiment_flag", identifier, {"traits": dict(traits)}))
         self._remember(identifier, traits)
+        control = tuple(variants or (CONTROL_VALUE, TREATMENT_VALUE))[0]
         if not self.experiment_running:
             return Assignment(
                 identifier,
@@ -92,10 +105,10 @@ class FakeGateway:
                 None,
                 None,
                 ExclusionReason.NOT_IN_EXPERIMENT,
-                CONTROL_VALUE,
+                control,
             )
-        variant = self.bucket(identifier)
-        key = CONTROL_KEY if variant == CONTROL_VALUE else variant
+        variant = self.bucket(identifier, feature, variants)
+        key = CONTROL_KEY if variant == control else variant
         self.exposures.setdefault(identifier, key)
         return Assignment(identifier, True, variant, key, self.experiment_id, None, variant)
 

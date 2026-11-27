@@ -92,7 +92,7 @@ def test_the_report_is_variant_blind_and_counts_correctly() -> None:
         {"tag": "slow_page", "count": 1},
     ]
     assert report["over_budget"] == {"repairs": 2, "errors": 1}
-    assert report["combo_saves_money_claims"] == 1
+    assert report["bundle_word"] == "combo" and report["bundle_saves_money_claims"] == 1
     assert report["contradictions"]["hunger"] == (1 if hungry_low else 0)
 
 

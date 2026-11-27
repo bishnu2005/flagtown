@@ -23,11 +23,11 @@ from typing import Any
 
 from flagtown.config import FlagsmithEnv, Settings
 from flagtown.core.errors import FlagTownError
-from flagtown.experiment import EXPERIMENT_NAME, HYPOTHESIS
 from flagtown.flags import sdk_gateway
 from flagtown.flags.admin import AdminApi
 from flagtown.flags.cli_runner import run_cli
-from flagtown.flags.gateway import CONTROL_VALUE, DEFAULT_BANNER_TEXT, TREATMENT_VALUE
+from flagtown.flags.gateway import DEFAULT_BANNER_TEXT
+from flagtown.scenarios import ScenarioPack, get_scenario
 
 SEGMENT_RULES: dict[str, dict[str, Any]] = {
     "budget_students": {
@@ -84,13 +84,30 @@ class Step:
     output: str = ""
 
 
+def treatment_share(split: str) -> int:
+    """The treatment's percentage from a "control/treatment" split, e.g. "50/50" → 50."""
+    parts = split.split("/")
+    if len(parts) != 2 or not all(part.strip().isdigit() for part in parts):
+        raise ProvisionError(f"split must look like 50/50, got {split!r}")
+    control, treatment = (int(part) for part in parts)
+    if control + treatment != 100:
+        raise ProvisionError(f"split {split!r} doesn't add up to 100")
+    return treatment
+
+
 def provision(
     settings: Settings,
     env: FlagsmithEnv,
     *,
     dry_run: bool,
     echo: Callable[[str], None] = print,
+    scenario: ScenarioPack | None = None,
 ) -> list[Step]:
+    """Create what's missing for a scenario's experiment (its pack, D-030), plus the shared world
+    flags and segments."""
+    pack = scenario or get_scenario(settings.scenario)
+    exp = pack.experiment
+    control, treatment = pack.control, pack.treatment
     steps: list[Step] = []
     api = AdminApi(settings)
     try:
@@ -125,37 +142,37 @@ def provision(
 
         # 1. Features (project-wide) and the keyed variation.
         features = {f.get("name"): f for f in api.features()}
-        layout_name = settings.flagsmith_experiment_flag
+        layout_name = exp.flag
         if layout_name not in features:
             run(
-                f"create {layout_name} (control value {CONTROL_VALUE}, on)",
+                f"create {layout_name} (control value {control}, on)",
                 [
                     "feature",
                     "create",
                     layout_name,
                     "--value",
-                    CONTROL_VALUE,
+                    control,
                     "--enabled",
                     "--description",
-                    "Kulhad Corner menu layout (experiment: Combo-first menu)",
+                    f"{pack.name} layout (experiment: {exp.name})",
                 ],
             )
         layout = (
             {f.get("name"): f for f in api.features()}.get(layout_name) if not dry_run else None
         )
         options = (layout or features.get(layout_name) or {}).get("multivariate_options") or []
-        if not any(o.get("key") == TREATMENT_VALUE for o in options):
+        if not any(o.get("key") == treatment for o in options):
             run(
-                f"add the {TREATMENT_VALUE} variation, keyed (weight 0 outside the experiment)",
+                f"add the {treatment} variation, keyed (weight 0 outside the experiment)",
                 [
                     "feature",
                     "variant",
                     "add",
                     layout_name,
                     "--value",
-                    TREATMENT_VALUE,
+                    treatment,
                     "--key",
-                    TREATMENT_VALUE,
+                    treatment,
                     "--weight",
                     "0",
                 ],
@@ -230,14 +247,14 @@ def provision(
             )
 
         # 4. The metric, in this environment.
-        event = settings.flagsmith_metric_event
+        event = exp.metric_event
         metric = next(
             (m for m in api.metrics(env_key) if (m.get("definition") or {}).get("event") == event),
             None,
         )
         if metric is None:
             body = {
-                "name": "Add to cart",
+                "name": event.replace("_", " ").capitalize(),
                 "aggregation": "occurrence",
                 "direction": "up",
                 "definition": {"version": 1, "event": event},
@@ -257,38 +274,32 @@ def provision(
             metric = created or {"id": "<metric id>"}
 
         # 5. The experiment, in this environment, then start it.
-        experiment = next(
-            (e for e in api.experiments(env_key) if e.get("name") == EXPERIMENT_NAME), None
-        )
+        experiment = next((e for e in api.experiments(env_key) if e.get("name") == exp.name), None)
         if experiment is None:
             layout = {f.get("name"): f for f in api.features()}.get(layout_name) or {}
             option = next(
-                (
-                    o
-                    for o in layout.get("multivariate_options") or []
-                    if o.get("key") == TREATMENT_VALUE
-                ),
+                (o for o in layout.get("multivariate_options") or [] if o.get("key") == treatment),
                 {},
             )
             body = {
                 "feature": layout.get("id", "<feature id>"),
-                "name": EXPERIMENT_NAME,
-                "hypothesis": HYPOTHESIS,
+                "name": exp.name,
+                "hypothesis": exp.hypothesis,
                 "metrics": [{"metric": metric.get("id"), "expected_direction": "increase"}],
                 "experiment_rollout": {
                     "enabled": True,
-                    "rollout_percentage": 100,
-                    "feature_state_value": {"type": "string", "value": CONTROL_VALUE},
+                    "rollout_percentage": exp.rollout_percent,
+                    "feature_state_value": {"type": "string", "value": control},
                     "multivariate_feature_state_values": [
                         {
                             "multivariate_feature_option": option.get("id", "<variation id>"),
-                            "percentage_allocation": 50,
+                            "percentage_allocation": treatment_share(exp.split),
                         }
                     ],
                 },
             }
             experiment = run(
-                f"create experiment {EXPERIMENT_NAME} (100% rollout, 50/50)",
+                f"create experiment {exp.name} ({exp.rollout_percent}% rollout, {exp.split})",
                 [
                     "api",
                     f"api/v1/environments/{env_key}/experiments/",
@@ -302,7 +313,7 @@ def provision(
             experiment = experiment or {"id": "<experiment id>", "status": "draft"}
         if experiment.get("status") != "running":
             run(
-                f"start experiment {EXPERIMENT_NAME}",
+                f"start experiment {exp.name}",
                 [
                     "api",
                     f"api/v1/environments/{env_key}/experiments/{experiment.get('id')}/start/",

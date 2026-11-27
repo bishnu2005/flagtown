@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
 from flagtown import __version__, git_sha
 from flagtown.config import FLAGSMITH_ENVS, Settings
-from flagtown.experiment import EXPERIMENT_NAME, HYPOTHESIS, ROLLOUT_PERCENT, SPLIT, VARIANTS
+from flagtown.core.errors import FlagTownError
 
 router = APIRouter(prefix="/api", tags=["health"])
 
@@ -109,36 +109,72 @@ class ConfigResponse(BaseModel):
     population: PopulationInfo
 
 
+class ScenarioInfo(BaseModel):
+    key: str
+    name: str
+    description: str
+    experiment: str
+    flag: str
+    metric_event: str
+    variants: list[str]
+    items: int
+    sha256: str
+
+
+@router.get(
+    "/scenarios", response_model=list[ScenarioInfo], summary="The scenario packs a run can use"
+)
+def list_scenarios() -> list[ScenarioInfo]:
+    from flagtown.scenarios import available, get_scenario
+
+    return [ScenarioInfo(**get_scenario(key).summary()) for key in available()]
+
+
 @router.get("/config", response_model=ConfigResponse, summary="Experiment, flags, prompt and model")
-def get_config(request: Request) -> ConfigResponse:
+def get_config(
+    request: Request,
+    scenario: str | None = Query(
+        None, description="A scenario pack key; default: the configured one"
+    ),
+) -> ConfigResponse:
     from flagtown.agents.prompt import CitizenPrompt
+    from flagtown.experiment import variants_of
     from flagtown.personas.generator import DEFAULT_PATH
+    from flagtown.scenarios import available, get_scenario
     from flagtown.sim.runner import persona_file_sha256
     from flagtown.sim.segments import SEGMENTS
 
     settings: Settings = request.app.state.settings
     runs = request.app.state.runs
-    prompt = CitizenPrompt.load()
+    if scenario is not None and scenario not in available():
+        raise FlagTownError(
+            f"unknown scenario {scenario!r}; available: {', '.join(available())}",
+            code="bad_request",
+            status_code=400,
+        )
+    pack = get_scenario(scenario) if scenario else runs.scenario
+    experiment = pack.experiment
+    prompt = CitizenPrompt.for_scenario(pack)
     return ConfigResponse(
         environments=list(FLAGSMITH_ENVS),
-        scenario=runs.scenario.key,
+        scenario=pack.key,
         experiment=ExperimentInfo(
-            name=EXPERIMENT_NAME,
-            hypothesis=HYPOTHESIS,
-            flag=settings.flagsmith_experiment_flag,
-            metric_event=settings.flagsmith_metric_event,
-            variants=[VariantInfo(**v.__dict__) for v in VARIANTS],
-            split=SPLIT,
-            rollout_percent=ROLLOUT_PERCENT,
+            name=experiment.name,
+            hypothesis=experiment.hypothesis,
+            flag=experiment.flag,
+            metric_event=experiment.metric_event,
+            variants=[VariantInfo(**v.__dict__) for v in variants_of(pack)],
+            split=experiment.split,
+            rollout_percent=experiment.rollout_percent,
         ),
         flags=FlagKeys(
-            experiment=settings.flagsmith_experiment_flag,
+            experiment=experiment.flag,
             festival_banner=settings.flagsmith_festival_flag,
             menu_language=settings.flagsmith_language_flag,
         ),
         segments=list(SEGMENTS),
         prompt=PromptInfo(
-            version=prompt.version, sha256=prompt.sha256, render_sha256=runs.prompt_render_sha256
+            version=prompt.version, sha256=prompt.sha256, render_sha256=runs.render_sha256(pack)
         ),
         llm=LlmInfo(
             provider=settings.llm_provider,

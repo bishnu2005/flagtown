@@ -65,7 +65,7 @@ def _problem(exc: Exception) -> str:
 
 
 class LLMDecider:
-    prompt_version = PROMPT_VERSION
+    prompt_version = PROMPT_VERSION  # the official scenario's; each instance uses its pack's
 
     def __init__(
         self, settings: Settings, environment: str, client: LLMClient, scenario: Scenario
@@ -74,8 +74,10 @@ class LLMDecider:
             raise ConfigError(f"LLM_MODEL is not set for {settings.llm_provider} (MT-11).")
         self.model = settings.llm_model
         self.temperature: float | None = settings.llm_temperature
-        self.prompt = CitizenPrompt.load()
+        self.prompt = CitizenPrompt.for_scenario(scenario)  # the pack's own prompt (D-030)
+        self.prompt_version = self.prompt.version
         self.prompt_sha256: str | None = self.prompt.sha256
+        self._schema = scenario.decision_model
         self.environment = environment
         self.client = client
         self.scenario = scenario
@@ -98,7 +100,7 @@ class LLMDecider:
             for key in totals:
                 totals[key] += reply.usage.get(key, 0)
             try:
-                choice = CitizenDecision.model_validate(json.loads(reply.content))
+                choice = self._schema.model_validate(json.loads(reply.content))
             except (json.JSONDecodeError, ValidationError, TypeError) as exc:
                 if repairs >= MAX_REPAIRS:
                     raise DecisionError(

@@ -25,9 +25,9 @@ from collections.abc import Iterable
 from typing import Any
 
 from flagtown.core.scenario import Scenario
-from flagtown.experiment import EXPERIMENT_NAME, HYPOTHESIS, SPLIT, VARIANTS
+from flagtown.experiment import variants_of
 from flagtown.personas.schema import Persona
-from flagtown.sim.realism import claims_combo_saves_money, contradictions
+from flagtown.sim.realism import bundle_word, claims_bundle_saves_money, contradictions
 from flagtown.sim.segments import SEGMENTS
 from flagtown.sim.stats import Outcome, compute_stats
 from flagtown.store.models import FlagsmithResultRow, RunRow
@@ -133,7 +133,11 @@ def _counts(rows: Iterable[Outcome], *, decision: str | None = None) -> Counter[
 
 
 def pick_quotes(
-    outcomes: list[Outcome], people: dict[str, Persona], variant: str, limit: int = 3
+    outcomes: list[Outcome],
+    people: dict[str, Persona],
+    variant: str,
+    limit: int = 3,
+    bundle: str | None = "combo",
 ) -> list[dict[str, Any]]:
     """Up to `limit` quotes by fixed rules:
 
@@ -186,7 +190,7 @@ def pick_quotes(
             "decision": o.decision,
             "final_thought": o.final_thought,
             "reason_tags": o.reason_tags,
-            "false_price_claim": claims_combo_saves_money(o),
+            "false_price_claim": claims_bundle_saves_money(o, bundle),
         }
         for o in chosen[:limit]
     ]
@@ -298,9 +302,8 @@ def build_facts(
     *,
     result: FlagsmithResultRow | None = None,
     world: dict[str, Any] | None = None,
-    experiment_flag: str = "stall_menu_layout",
-    metric_event: str = "add_to_cart",
 ) -> dict[str, Any]:
+    """All facts for one run, in the run's own scenario (its experiment, variants, bundle)."""
     budgets = {p.citizen_id: p.traits.budget_inr for p in people}
     persons = {p.citizen_id: p for p in people}
     stats = compute_stats(outcomes, variants=scenario.variants, budgets=budgets)
@@ -354,9 +357,11 @@ def build_facts(
         v: sum(o.status == "decided" and o.variant == v for o in outcomes)
         for v in scenario.variants
     }
+    word = bundle_word(scenario)
+    experiment = scenario.experiment
     believers = {
         v: sum(
-            o.status == "decided" and o.variant == v and claims_combo_saves_money(o)
+            o.status == "decided" and o.variant == v and claims_bundle_saves_money(o, word)
             for o in outcomes
         )
         for v in scenario.variants
@@ -382,15 +387,21 @@ def build_facts(
             "ended_at": run.ended_at,
         },
         "experiment": {
-            "name": EXPERIMENT_NAME,
-            "hypothesis": HYPOTHESIS,
-            "flag": experiment_flag,
-            "metric_event": metric_event,
-            "split": SPLIT,
+            "name": experiment.name,
+            "hypothesis": experiment.hypothesis,
+            "flag": experiment.flag,
+            "metric_event": experiment.metric_event,
+            "split": experiment.split,
             "control": control,
             "treatment": treatment,
-            "variants": [v.__dict__ for v in VARIANTS],
+            "variants": [v.__dict__ for v in variants_of(scenario)],
+            "scenario": scenario.key,
         },
+        "bundle": (
+            {"word": scenario.spec.bundle.word, "claim": scenario.spec.bundle.claim}
+            if getattr(scenario, "spec", None) is not None and scenario.spec.bundle is not None
+            else None
+        ),
         "local": {
             "label": "local mirror",
             "totals": stats["totals"],
@@ -405,13 +416,13 @@ def build_facts(
                 "felt_pushy_pct": {v: pct(r) for v, r in pushy.items()},
                 "decided": decided_by_variant,
             },
-            "combo_cheaper_beliefs": {"total": sum(believers.values()), "by_variant": believers},
+            "bundle_cheaper_beliefs": {"total": sum(believers.values()), "by_variant": believers},
             "surprise": _surprise(outcomes, control, treatment),
             "quality": stats["quality"],
             "curious_banner": _counts(outcomes).get("curious_banner", 0),
         },
         "official": official,
-        "quotes": {v: pick_quotes(outcomes, persons, v) for v in scenario.variants},
+        "quotes": {v: pick_quotes(outcomes, persons, v, bundle=word) for v in scenario.variants},
         "world": {"initial": initial_banner, "final": final_banner, "changes": len(changes)},
         "verdict": _verdict(official, p_better, control, treatment),
         "method": {

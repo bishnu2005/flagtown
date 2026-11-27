@@ -11,7 +11,7 @@ reused, and the app flushes and closes them all on shutdown so no buffered event
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
@@ -24,6 +24,8 @@ log = structlog.get_logger("flagtown.flags")
 TraitValue = str | int | float | bool | None
 Traits = Mapping[str, TraitValue]
 
+# The official scenario's layouts (scenarios/kulhad_corner). Other packs pass their own variants
+# to get_experiment_flag.
 CONTROL_VALUE = "a_la_carte"  # the flag's own value is the control
 TREATMENT_VALUE = "combo_first"
 VARIANTS: tuple[str, ...] = (CONTROL_VALUE, TREATMENT_VALUE)
@@ -78,8 +80,19 @@ class FlagsmithGateway(Protocol):
         """Upsert the identity's traits and read its menu flags. Records no exposure."""
         ...
 
-    async def get_experiment_flag(self, identifier: str, traits: Traits) -> Assignment:
-        """Resolve the experiment flag and record the exposure, in one call."""
+    async def get_experiment_flag(
+        self,
+        identifier: str,
+        traits: Traits,
+        *,
+        feature: str | None = None,
+        variants: Sequence[str] | None = None,
+    ) -> Assignment:
+        """Resolve the experiment flag and record the exposure, in one call.
+
+        `feature` and `variants` come from the run's scenario pack (D-030). When they're left
+        out, the configured experiment flag and the official scenario's layouts are used.
+        """
         ...
 
     async def track_event(self, identifier: str, event: str, value: float | None = None) -> None:

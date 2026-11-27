@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     flagsmith_festival_flag: str
     flagsmith_language_flag: str
     flagsmith_events_max_buffer: int = Field(ge=1)
+    scenario: str = Field(pattern=r"^[a-z0-9_]+$")
 
     llm_provider: LlmProvider
     llm_base_url: str

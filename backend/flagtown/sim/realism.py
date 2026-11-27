@@ -8,7 +8,8 @@ better:
 - **contradictions**: thoughts that conflict with the citizen's own traits, e.g. "I'm starving"
   at hunger 1–2, "not hungry" at hunger 4–5, or "I only have ₹18" when the budget is ₹27;
 - over-budget repairs and errors;
-- thoughts claiming the combo **saves money**. It doesn't: it costs exactly what its parts cost.
+- thoughts claiming the scenario's bundle (Kulhad Corner's combo) **saves money**. It doesn't:
+  it costs exactly what its parts cost.
 The detectors are simple patterns, so they're a lower bound, not an audit. They're tested on
 real phrasings from live runs.
 """
@@ -37,7 +38,6 @@ MONEY_CLAIM = re.compile(
     r"(?:₹|rs\.?\s*|inr\s*)(\d+)",
     re.IGNORECASE,
 )
-COMBO = re.compile(r"\bcombo\b", re.IGNORECASE)
 SAVES_MONEY = re.compile(
     r"\b(?:sav(?:e|es|ing)\b(?!\s+(?:me\s+|us\s+|you\s+)?(?:time|effort|a trip))|cheaper|"
     r"discount(?:ed)?|bargain|(?:good|great|better) deal)",
@@ -67,12 +67,28 @@ def contradictions(outcome: Outcome, traits: Traits) -> list[str]:
     return found
 
 
-def claims_combo_saves_money(outcome: Outcome) -> bool:
+def bundle_word(scenario: Any) -> str | None:
+    """How citizens name the scenario's bundle ("combo"), or None if it has none."""
+    bundle = getattr(getattr(scenario, "spec", None), "bundle", None)
+    return bundle.word if bundle is not None else None
+
+
+def claims_bundle_saves_money(outcome: Outcome, word: str | None = "combo") -> bool:
+    """True when a thought says the bundle is cheaper or saves money (it never does)."""
+    if not word:
+        return False
     text = thoughts(outcome)
-    return bool(COMBO.search(text) and SAVES_MONEY.search(text))
+    mentions = re.search(rf"\b{re.escape(word)}\b", text, re.IGNORECASE)
+    return bool(mentions and SAVES_MONEY.search(text))
 
 
-def realism_report(outcomes: Iterable[Outcome], people: Iterable[Persona]) -> dict[str, Any]:
+def claims_combo_saves_money(outcome: Outcome) -> bool:
+    return claims_bundle_saves_money(outcome, "combo")
+
+
+def realism_report(
+    outcomes: Iterable[Outcome], people: Iterable[Persona], *, bundle_word: str | None = "combo"
+) -> dict[str, Any]:
     traits = {p.citizen_id: p.traits for p in people}
     rows = list(outcomes)
     decided = [o for o in rows if o.status == "decided"]
@@ -84,7 +100,7 @@ def realism_report(outcomes: Iterable[Outcome], people: Iterable[Persona]) -> di
         found = contradictions(o, traits[o.citizen_id]) if o.citizen_id in traits else []
         if found:
             flagged.append({"citizen_id": o.citizen_id, "found": found, "said": thoughts(o)})
-    savers = [o for o in decided if claims_combo_saves_money(o)]
+    savers = [o for o in decided if claims_bundle_saves_money(o, bundle_word)]
     return {
         "label": "variant-blind realism report (pooled across both menus)",
         "citizens": len(rows),
@@ -106,7 +122,8 @@ def realism_report(outcomes: Iterable[Outcome], people: Iterable[Persona]) -> di
             "repairs": sum((o.repairs or {}).get("budget", 0) > 0 for o in rows),
             "errors": sum(o.status == "error" and o.error_stage == "over_budget" for o in rows),
         },
-        "combo_saves_money_claims": len(savers),
+        "bundle_word": bundle_word,
+        "bundle_saves_money_claims": len(savers),
     }
 
 
@@ -133,8 +150,14 @@ def realism_markdown(report: dict[str, Any]) -> list[str]:
         f"(hunger {c['hunger']}, budget {c['budget']})",
         f"- Over budget: {report['over_budget']['repairs']} repaired once, "
         f"{report['over_budget']['errors']} still over (errors, never decisions)",
-        f"- Thoughts claiming the combo saves money (it doesn't): "
-        f"{report['combo_saves_money_claims']}",
+        *(
+            [
+                f"- Thoughts claiming the {report['bundle_word']} saves money (it doesn't): "
+                f"{report['bundle_saves_money_claims']}"
+            ]
+            if report.get("bundle_word")
+            else []
+        ),
     ]
     for example in c["examples"]:
         lines.append(
@@ -144,7 +167,12 @@ def realism_markdown(report: dict[str, Any]) -> list[str]:
 
 
 def decisions_markdown(
-    outcomes: Iterable[Outcome], people: Iterable[Persona], *, limit: int = 10, blind: bool = True
+    outcomes: Iterable[Outcome],
+    people: Iterable[Persona],
+    *,
+    limit: int = 10,
+    blind: bool = True,
+    bundle_word: str | None = "combo",
 ) -> list[str]:
     """The first `limit` decided citizens by id (no hand-picking). With `blind`, no menu is shown."""
     persons = {p.citizen_id: p for p in people}
@@ -166,7 +194,11 @@ def decisions_markdown(
             + (" · needed the one budget repair" if repaired else ""),
             f"- Why: “{o.final_thought}” · tags {o.reason_tags}",
             *(["- ⚠️ " + "; ".join(found)] if found else []),
-            *(["- ⚠️ claims the combo saves money"] if claims_combo_saves_money(o) else []),
+            *(
+                [f"- ⚠️ claims the {bundle_word} saves money"]
+                if claims_bundle_saves_money(o, bundle_word)
+                else []
+            ),
             "",
         ]
     return lines

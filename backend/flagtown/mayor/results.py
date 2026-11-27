@@ -25,12 +25,10 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from flagtown.config import Settings
 from flagtown.core.clock import iso_now
 from flagtown.core.errors import ConfigError, FlagTownError
-from flagtown.experiment import EXPERIMENT_NAME, VARIANTS
 from flagtown.flags.gateway import CONTROL_KEY, CONTROL_VALUE
+from flagtown.scenarios import DEFAULT_SCENARIO, ScenarioPack, get_scenario
 from flagtown.store.models import FlagsmithResultRow
 from flagtown.store.repo import Repo
-
-VARIANT_VALUES = tuple(v.value for v in VARIANTS)
 
 
 class VariantResultIn(BaseModel):
@@ -69,18 +67,20 @@ class FlagsmithResultIn(BaseModel):
     raw: dict[str, Any] | None = Field(None, description="Flagsmith's own payload, when fetched")
 
     @model_validator(mode="after")
-    def _known_variants(self) -> FlagsmithResultIn:
-        unknown = set(self.variants) - set(VARIANT_VALUES)
-        if unknown:
-            raise ValueError(f"unknown variants {sorted(unknown)}; use {list(VARIANT_VALUES)}")
+    def _consistent(self) -> FlagsmithResultIn:
+        names = set(self.variants)
         for name, p in (self.win_probability or {}).items():
-            if name not in VARIANT_VALUES:
-                raise ValueError(f"win_probability names an unknown variant {name!r}")
+            if name not in names:
+                raise ValueError(f"win_probability names a variant with no numbers: {name!r}")
             if not 0 <= p <= 1:
                 raise ValueError("win_probability values must be between 0 and 1")
-        if self.winner is not None and self.winner not in VARIANT_VALUES:
-            raise ValueError(f"winner must be one of {list(VARIANT_VALUES)}")
+        if self.winner is not None and self.winner not in names:
+            raise ValueError(f"winner must be one of {sorted(names)}")
         return self
+
+    def unknown_variants(self, scenario: ScenarioPack) -> list[str]:
+        """Variant names the run's scenario doesn't have (each pack has its own, D-030)."""
+        return sorted(set(self.variants) - set(scenario.variants))
 
 
 def record_result(repo: Repo, run_id: str, body: FlagsmithResultIn) -> FlagsmithResultRow:
@@ -95,12 +95,15 @@ def record_result(repo: Repo, run_id: str, body: FlagsmithResultIn) -> Flagsmith
     )
 
 
-def _ours(flagsmith_key: str) -> str:
-    return CONTROL_VALUE if flagsmith_key == CONTROL_KEY else flagsmith_key
-
-
-def result_from_payload(experiment: dict[str, Any], data: dict[str, Any]) -> FlagsmithResultIn:
+def result_from_payload(
+    experiment: dict[str, Any], data: dict[str, Any], scenario: ScenarioPack | None = None
+) -> FlagsmithResultIn:
     """Map Flagsmith's results payload (shape above) onto FlagsmithResultIn."""
+    control = scenario.control if scenario is not None else CONTROL_VALUE
+
+    def _ours(flagsmith_key: str) -> str:
+        return control if flagsmith_key == CONTROL_KEY else flagsmith_key
+
     results = data.get("results") or {}
     metrics = (results.get("payload") or {}).get("metrics") or []
     wanted = {m.get("metric") for m in experiment.get("metrics") or []}
@@ -136,25 +139,28 @@ def result_from_payload(experiment: dict[str, Any], data: dict[str, Any]) -> Fla
     )
 
 
-def fetch_result(settings: Settings, environment: str) -> FlagsmithResultIn:
-    """Read the official result of the experiment in `environment` from the Admin API."""
+def fetch_result(
+    settings: Settings, environment: str, scenario: ScenarioPack | None = None
+) -> FlagsmithResultIn:
+    """Read the official result of the scenario's experiment in `environment` (Admin API)."""
     from flagtown.flags.admin import AdminApi
+
+    pack = scenario or get_scenario(DEFAULT_SCENARIO)
+    name = pack.experiment.name
 
     api = AdminApi(settings)
     try:
         key = api.environment_key(environment.capitalize())
         if not key:
             raise ConfigError(f"No Flagsmith environment named {environment.capitalize()}.")
-        experiment = next(
-            (e for e in api.experiments(key) if e.get("name") == EXPERIMENT_NAME), None
-        )
+        experiment = next((e for e in api.experiments(key) if e.get("name") == name), None)
         if experiment is None:
             raise FlagTownError(
-                f"No experiment {EXPERIMENT_NAME!r} in {environment} (MT-10).",
+                f"No experiment {name!r} in {environment} (MT-10).",
                 code="no_experiment",
                 status_code=404,
             )
         data = api.get(f"/api/v1/environments/{key}/experiments/{experiment['id']}/results/")
-        return result_from_payload(experiment, data)
+        return result_from_payload(experiment, data, pack)
     finally:
         api.close()

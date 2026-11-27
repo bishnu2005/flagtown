@@ -62,7 +62,7 @@ def snapshot_from_store(manager: RunManager, run_id: str) -> dict[str, Any] | No
                 "ended_at": row.ended_at,
             },
             "stats": compute_stats(
-                outcomes, variants=manager.scenario.variants, budgets=manager.budgets
+                outcomes, variants=manager.scenario_for(run_id).variants, budgets=manager.budgets
             ),
             "decisions": [
                 {

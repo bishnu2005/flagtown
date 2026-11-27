@@ -23,8 +23,7 @@ import httpx
 
 from flagtown.config import FLAGSMITH_ENVS, FlagsmithEnv, Settings
 from flagtown.core.redact import mask, mask_secrets
-from flagtown.experiment import EXPERIMENT_NAME
-from flagtown.flags.gateway import CONTROL_VALUE, TREATMENT_VALUE
+from flagtown.scenarios import get_scenario
 
 ICONS = {"ok": "✅", "todo": "⏳", "warn": "⚠️", "fail": "❌"}
 SEGMENTS = ("budget_students", "slow_network", "hindi_readers")
@@ -284,11 +283,11 @@ def admin_rows(settings: Settings, env: FlagsmithEnv) -> tuple[list[Row], str | 
         )
 
         features = {f.get("name"): f for f in api.features()}
-        layout = features.get(settings.flagsmith_experiment_flag)
+        layout = features.get(get_scenario(settings.scenario).experiment.flag)
         if layout is None:
             rows.append(
                 Row(
-                    f"flag {settings.flagsmith_experiment_flag}",
+                    f"flag {get_scenario(settings.scenario).experiment.flag}",
                     "fail",
                     "missing (run `uv run flagtown provision --env development`)",
                 )
@@ -297,17 +296,17 @@ def admin_rows(settings: Settings, env: FlagsmithEnv) -> tuple[list[Row], str | 
             options = layout.get("multivariate_options") or []
             keys = {o.get("key"): o for o in options}
             unlabelled = [o for o in options if not o.get("key")]
-            combo = keys.get(TREATMENT_VALUE)
+            combo = keys.get(get_scenario(settings.scenario).treatment)
             good = (
                 combo is not None
-                and combo.get("string_value") == TREATMENT_VALUE
+                and combo.get("string_value") == get_scenario(settings.scenario).treatment
                 and not unlabelled
             )
             rows.append(
                 Row(
-                    f"flag {settings.flagsmith_experiment_flag}",
+                    f"flag {get_scenario(settings.scenario).experiment.flag}",
                     "ok" if good else "fail",
-                    f"control {CONTROL_VALUE} + variation key {TREATMENT_VALUE}"
+                    f"control {get_scenario(settings.scenario).control} + variation key {get_scenario(settings.scenario).treatment}"
                     if good
                     else f"variation keys {sorted(k for k in keys if k)}; {len(unlabelled)} without a "
                     f"key. Every variation needs a key, or Flagsmith won't count it",
@@ -343,7 +342,7 @@ def admin_rows(settings: Settings, env: FlagsmithEnv) -> tuple[list[Row], str | 
 
 def experiment_rows(api: Any, env_key: str, settings: Settings) -> list[Row]:
     rows: list[Row] = []
-    event = settings.flagsmith_metric_event
+    event = get_scenario(settings.scenario).experiment.metric_event
     metric = next(
         (m for m in api.metrics(env_key) if (m.get("definition") or {}).get("event") == event), None
     )
@@ -362,17 +361,26 @@ def experiment_rows(api: Any, env_key: str, settings: Settings) -> list[Row]:
             )
         )
     experiment = next(
-        (e for e in api.experiments(env_key) if e.get("name") == EXPERIMENT_NAME), None
+        (
+            e
+            for e in api.experiments(env_key)
+            if e.get("name") == get_scenario(settings.scenario).experiment.name
+        ),
+        None,
     )
     if experiment is None:
         rows.append(
-            Row(f"experiment {EXPERIMENT_NAME}", "fail", "not created (flagtown provision)")
+            Row(
+                f"experiment {get_scenario(settings.scenario).experiment.name}",
+                "fail",
+                "not created (flagtown provision)",
+            )
         )
     else:
         status = str(experiment.get("status", "?"))
         rows.append(
             Row(
-                f"experiment {EXPERIMENT_NAME}",
+                f"experiment {get_scenario(settings.scenario).experiment.name}",
                 "ok" if status == "running" else "fail",
                 f"{status} (id {experiment.get('id')})"
                 if status == "running"
@@ -426,10 +434,10 @@ def sdk_rows(settings: Settings, env: FlagsmithEnv, env_key: str | None) -> list
         states = sdk_gateway.environment_flag_states(env, settings)
     except Exception as exc:
         return [*rows, Row("environment flags", "fail", _short(exc))]
-    layout = states.get(settings.flagsmith_experiment_flag)
+    layout = states.get(get_scenario(settings.scenario).experiment.flag)
     rows.append(
         Row(
-            f"{settings.flagsmith_experiment_flag} in {env}",
+            f"{get_scenario(settings.scenario).experiment.flag} in {env}",
             "ok" if layout and layout[0] else "fail",
             f"on, default {layout[1]}"
             if layout and layout[0]

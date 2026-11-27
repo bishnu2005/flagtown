@@ -19,9 +19,9 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 
-from flagtown.config import FlagsmithEnv, Settings
+from flagtown.config import FlagsmithEnv
 from flagtown.core.errors import ConfigError, FlagTownError, IntegrityError
-from flagtown.flags.gateway import CONTROL_VALUE, FlagsmithGateway
+from flagtown.flags.gateway import FlagsmithGateway
 
 router = APIRouter(prefix="/api/stall", tags=["stall"])
 
@@ -98,10 +98,12 @@ async def get_menu(
     traits = _traits_for(identifier, environment)
     gateway = _gateway(request, environment)
     flags = await gateway.get_identity_flags(identifier, traits)
-    assignment = await gateway.get_experiment_flag(identifier, traits)  # the exposure
-    request.app.state.stall_exposed.add((environment, identifier))
     scenario = request.app.state.runs.scenario
-    variant = assignment.variant if assignment.variant in scenario.variants else CONTROL_VALUE
+    assignment = await gateway.get_experiment_flag(  # the exposure
+        identifier, traits, feature=scenario.experiment.flag, variants=scenario.variants
+    )
+    request.app.state.stall_exposed.add((environment, identifier))
+    variant = assignment.variant if assignment.variant in scenario.variants else scenario.control
     banner = flags.festival_banner.text if flags.festival_banner.enabled else None
     page = scenario.render(variant, language=flags.menu_language, banner_text=banner, network="4g")
     return MenuResponse(
@@ -128,9 +130,10 @@ async def add_to_cart(body: CartRequest, request: Request) -> CartResponse:
     if key not in request.app.state.stall_exposed:
         # Flagsmith counts a conversion only after an exposure, so record it first. The same
         # identity always gets the same variation, and repeat exposures are deduped.
-        await gateway.get_experiment_flag(body.identifier, traits)
+        await gateway.get_experiment_flag(
+            body.identifier, traits, feature=scenario.experiment.flag, variants=scenario.variants
+        )
         request.app.state.stall_exposed.add(key)
     value = scenario.cart_value(body.items)
-    settings: Settings = request.app.state.settings
-    await gateway.track_event(body.identifier, settings.flagsmith_metric_event, value=value)
+    await gateway.track_event(body.identifier, scenario.experiment.metric_event, value=value)
     return CartResponse(cart_value_inr=value, tracked=True)

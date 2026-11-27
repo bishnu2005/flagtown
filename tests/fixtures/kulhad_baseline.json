@@ -1,0 +1,136 @@
+{
+  "prompt_version": "citizen-v2",
+  "prompt_sha256": "6318c5796640799ffced50fa5194d852784cb0066b1784ec8b9f329c28aa2b96",
+  "render_sha256": "ebad06b51d5a9a7c15b583e8b822a181548040b29a8cbe0404993a8faaf25dbb",
+  "persona_sha256": "035324f8a5bade99ad5afa70f345bd541e7f953939ff9b036bf33667418f4d95",
+  "pages": {
+    "a_la_carte|en|False|2g": [
+      "4c7de76fe360bcc0bdc65be9ec72329fd1ffdd9d669a12836b93e61c667df58c",
+      "edc96341a85d0fdf43ab6323ee1e948686224b7c1022c8e2eed20b6ba9f82128"
+    ],
+    "a_la_carte|en|False|3g": [
+      "e1006ec71d3840709cd971cbb0b8f749ecaa2e6613aeec0e71be08089f3de1c3",
+      "edc96341a85d0fdf43ab6323ee1e948686224b7c1022c8e2eed20b6ba9f82128"
+    ],
+    "a_la_carte|en|False|4g": [
+      "9b55a3a43dfabda78dd875328eaf608da50e7f1284e064af573279a4e88f96fa",
+      "edc96341a85d0fdf43ab6323ee1e948686224b7c1022c8e2eed20b6ba9f82128"
+    ],
+    "a_la_carte|en|False|wifi": [
+      "1767d6bcac8bcdc2b4812f35d973e8f5f4ceed9e6078d28ac071f9e8f440ab70",
+      "edc96341a85d0fdf43ab6323ee1e948686224b7c1022c8e2eed20b6ba9f82128"
+    ],
+    "a_la_carte|en|True|2g": [
+      "236480f856fee742c9e7e09df39aab7e0bbbb3ed9ff3eceddf4cff4c2a514d60",
+      "5df796f737c445d898b9484d5e651686ba4dadf296cf8558b4bc904cd4c2fa8e"
+    ],
+    "a_la_carte|en|True|3g": [
+      "339119393ea12794076627c43f31d6a14774dd24c7f75a3356754851828da75d",
+      "5df796f737c445d898b9484d5e651686ba4dadf296cf8558b4bc904cd4c2fa8e"
+    ],
+    "a_la_carte|en|True|4g": [
+      "ff53d825d377e8090fa8a386df508a89ac50d7cfc58ef712dcaed0e316e0597e",
+      "5df796f737c445d898b9484d5e651686ba4dadf296cf8558b4bc904cd4c2fa8e"
+    ],
+    "a_la_carte|en|True|wifi": [
+      "74a62a03398fa88c82f5bc59e3aa14452c240f967cb40b83d7468af0922e6a44",
+      "5df796f737c445d898b9484d5e651686ba4dadf296cf8558b4bc904cd4c2fa8e"
+    ],
+    "a_la_carte|hi|False|2g": [
+      "06ceedc176d3bfbe579d268cc8eaf28ab049d1ec994c1e6f61b02d18907a1312",
+      "1cd5a09a3811a5f669f6f76661b637c59c7cba65b88fa0fc435f5312fbe3411e"
+    ],
+    "a_la_carte|hi|False|3g": [
+      "7543cb78f6d27e6fe490bc8089f10d5971fe37727eae35ec5056b579126095e6",
+      "1cd5a09a3811a5f669f6f76661b637c59c7cba65b88fa0fc435f5312fbe3411e"
+    ],
+    "a_la_carte|hi|False|4g": [
+      "7a9c476ed1ebfcad68b822dd86b0cc75dc1331413414162aa584cc438cb25f93",
+      "1cd5a09a3811a5f669f6f76661b637c59c7cba65b88fa0fc435f5312fbe3411e"
+    ],
+    "a_la_carte|hi|False|wifi": [
+      "73984b04e36e6fd1a6a5f9bf9e520750ab443fd177944d8132eff1af4209cf59",
+      "1cd5a09a3811a5f669f6f76661b637c59c7cba65b88fa0fc435f5312fbe3411e"
+    ],
+    "a_la_carte|hi|True|2g": [
+      "2b3ab55a6d0310199b43b065e5d938a70092b27b4acd905c4c14459a5a05b6c0",
+      "6f39bf14a670a6836754039a4ab10fb872efe687639622dcf6916d4f6cc7fce6"
+    ],
+    "a_la_carte|hi|True|3g": [
+      "d118a215453cb59e0b2edca2a2fa345a6bbcceb1c6a7893980367260eda5c5cb",
+      "6f39bf14a670a6836754039a4ab10fb872efe687639622dcf6916d4f6cc7fce6"
+    ],
+    "a_la_carte|hi|True|4g": [
+      "efe199ae5c2c2ce51cb65611b2017087aa6b5b4b908125907d06126bd021081c",
+      "6f39bf14a670a6836754039a4ab10fb872efe687639622dcf6916d4f6cc7fce6"
+    ],
+    "a_la_carte|hi|True|wifi": [
+      "fdab69f92ec8cc82203cea1e55f88c1ca37d0cf1ef2045facfdabfd57df33575",
+      "6f39bf14a670a6836754039a4ab10fb872efe687639622dcf6916d4f6cc7fce6"
+    ],
+    "combo_first|en|False|2g": [
+      "fd8859cd03d4dc606e8600bd5bd7f88e435d6a629dcedd4081f2f4cdb90fe1d2",
+      "a8e4c7ab1882fcc7f435d319261e1b5009d81d816e31c4603f2253182bfec7db"
+    ],
+    "combo_first|en|False|3g": [
+      "a9be24448b61bc4cca4bdb7da9ecad9f9f20355db6a8a977136332e53615baac",
+      "a8e4c7ab1882fcc7f435d319261e1b5009d81d816e31c4603f2253182bfec7db"
+    ],
+    "combo_first|en|False|4g": [
+      "8491ace9ff597d01d1fed6e0a61a6863d1268066fc8d92180b9fa29a3416987d",
+      "a8e4c7ab1882fcc7f435d319261e1b5009d81d816e31c4603f2253182bfec7db"
+    ],
+    "combo_first|en|False|wifi": [
+      "975681d18c487c0f89c3eae20204a40f02a790237f8943e960ce8b5cd159307d",
+      "a8e4c7ab1882fcc7f435d319261e1b5009d81d816e31c4603f2253182bfec7db"
+    ],
+    "combo_first|en|True|2g": [
+      "d8cae158524781377faa5ca0a05ca4c4e57074fa13ce43893c3739847a54d362",
+      "5664bf637ac286637fd81887339032e810a3db630c6165be50f9d7c472e3c856"
+    ],
+    "combo_first|en|True|3g": [
+      "ca18b100f7d0bf9d96a1bc9fa426f434d87050fbec2e58efc1a4b6afddd7cbae",
+      "5664bf637ac286637fd81887339032e810a3db630c6165be50f9d7c472e3c856"
+    ],
+    "combo_first|en|True|4g": [
+      "d7acf206605cb1bc2b83d102299856bc4ea2dd0a482ffb368a6094445da4ae58",
+      "5664bf637ac286637fd81887339032e810a3db630c6165be50f9d7c472e3c856"
+    ],
+    "combo_first|en|True|wifi": [
+      "98fe8a4cfac894a0f1d087c7bf776ac2806fe4f37c792e3d1f3dfb2c3d986709",
+      "5664bf637ac286637fd81887339032e810a3db630c6165be50f9d7c472e3c856"
+    ],
+    "combo_first|hi|False|2g": [
+      "305214551f1fa5fe15131c5e0409a1ec6723ce9e764749554cbaa2fb3335a2be",
+      "8ef11ca1cba0f55b7c080707d6f4f26855a40956d4ed8c4531951f5c7126b88a"
+    ],
+    "combo_first|hi|False|3g": [
+      "1c2c8b07e5877aecd1c96778808b21a00b2c9640cd8806aedfc49eac610662c2",
+      "8ef11ca1cba0f55b7c080707d6f4f26855a40956d4ed8c4531951f5c7126b88a"
+    ],
+    "combo_first|hi|False|4g": [
+      "5e67465a4de41c7e4089bd5c1433c69b51f7475e1f1b4e2c52cfc191669ee5dd",
+      "8ef11ca1cba0f55b7c080707d6f4f26855a40956d4ed8c4531951f5c7126b88a"
+    ],
+    "combo_first|hi|False|wifi": [
+      "d44381cc82514d36860984d856e2ae21d14995353fa126bf03a7f386919d1921",
+      "8ef11ca1cba0f55b7c080707d6f4f26855a40956d4ed8c4531951f5c7126b88a"
+    ],
+    "combo_first|hi|True|2g": [
+      "1437a7218aa2ccf3331672da4046a39ca365ff3692b69154dd7b9fe3b4a1b9aa",
+      "2b1e29bd681dafc6b563d63cc3ac5c4c4f79e065b569c0be1b8aa02d18fab461"
+    ],
+    "combo_first|hi|True|3g": [
+      "4be7f07b4120dec11a57e5f136197a33efae70f92bb5ba5ea907d3bc67bf787f",
+      "2b1e29bd681dafc6b563d63cc3ac5c4c4f79e065b569c0be1b8aa02d18fab461"
+    ],
+    "combo_first|hi|True|4g": [
+      "80a90d110d2754ac13af8fb47063108bafe73654801fea7670e9a43bc4b34170",
+      "2b1e29bd681dafc6b563d63cc3ac5c4c4f79e065b569c0be1b8aa02d18fab461"
+    ],
+    "combo_first|hi|True|wifi": [
+      "d5493fe63394a27e0f6497e5c2871147abd202b47a26dc1aa921c6669cb42f7e",
+      "2b1e29bd681dafc6b563d63cc3ac5c4c4f79e065b569c0be1b8aa02d18fab461"
+    ]
+  }
+}

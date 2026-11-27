@@ -77,7 +77,12 @@ async def visit(ctx: RunContext, persona: Persona) -> Outcome:
     try:
         try:
             flags = await ctx.gateway.get_identity_flags(identifier, traits)
-            assignment = await ctx.gateway.get_experiment_flag(identifier, traits)
+            assignment = await ctx.gateway.get_experiment_flag(
+                identifier,
+                traits,
+                feature=getattr(getattr(ctx.scenario, "experiment", None), "flag", None),
+                variants=ctx.scenario.variants,
+            )
         except Exception as exc:
             return fail("assign", exc)
 

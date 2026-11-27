@@ -40,8 +40,8 @@ class CountingGateway:
     async def get_identity_flags(self, identifier, traits):
         return await self.inner.get_identity_flags(identifier, traits)
 
-    async def get_experiment_flag(self, identifier, traits):
-        return await self.inner.get_experiment_flag(identifier, traits)
+    async def get_experiment_flag(self, identifier, traits, **scenario):
+        return await self.inner.get_experiment_flag(identifier, traits, **scenario)
 
     async def track_event(self, identifier, event, value=None):
         self.tracked.append((identifier, value))

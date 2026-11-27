@@ -133,9 +133,13 @@ def provision(
         str | None,
         typer.Option("--confirm-environment", help="Required for production: type `production`."),
     ] = None,
+    scenario: Annotated[
+        str | None, typer.Option(help="A scenario pack (default: SCENARIO in .env).")
+    ] = None,
 ) -> None:
     """Create what's missing in Flagsmith (flags, segments, override, metric, experiment) via the CLI."""
     from flagtown.flags.provision import provision as run_provision
+    from flagtown.scenarios import get_scenario
 
     _check_env(env)
     if env == "production" and not dry_run and confirm_environment != "production":
@@ -147,7 +151,14 @@ def provision(
     settings = _load_or_exit()
     console.print(f"[bold]Flagsmith setup for {env}[/]{' (dry run)' if dry_run else ''}")
     try:
-        steps = run_provision(settings, env, dry_run=dry_run, echo=console.print)  # type: ignore[arg-type]
+        pack = get_scenario(scenario or settings.scenario)
+        steps = run_provision(
+            settings,
+            env,  # type: ignore[arg-type]
+            dry_run=dry_run,
+            echo=console.print,
+            scenario=pack,
+        )
     except (FlagTownError, ConfigError) as exc:
         console.print(f"[bold red]Stopped:[/] {exc}")
         raise typer.Exit(1) from None
@@ -225,7 +236,11 @@ def _print_realism(report: dict) -> None:
     console.print(
         f"  over budget: {report['over_budget']['repairs']} repaired, "
         f"{report['over_budget']['errors']} still over (errors) · "
-        f"'combo saves money' claims: {report['combo_saves_money_claims']}"
+        + (
+            f"'{report['bundle_word']} saves money' claims: {report['bundle_saves_money_claims']}"
+            if report.get("bundle_word")
+            else ""
+        )
     )
 
 
@@ -240,6 +255,9 @@ def run(
     ] = "mock",
     spawn_interval_ms: Annotated[
         int | None, typer.Option(help="Override SIM_SPAWN_INTERVAL_MS.")
+    ] = None,
+    scenario: Annotated[
+        str | None, typer.Option(help="A scenario pack (default: SCENARIO in .env).")
     ] = None,
     blind: Annotated[
         bool | None,
@@ -258,7 +276,7 @@ def run(
 
     from flagtown.flags.gateway import GatewayRegistry
     from flagtown.logging import configure_logging
-    from flagtown.sim.realism import realism_report
+    from flagtown.sim.realism import bundle_word, realism_report
     from flagtown.sim.runner import RunManager
     from flagtown.store.db import make_engine
     from flagtown.store.repo import Repo
@@ -274,7 +292,9 @@ def run(
             settings, repo=Repo(make_engine(settings.database_url)), gateways=registry
         )
         try:
-            current = await manager.start(env, size, mode, spawn_interval_ms=spawn_interval_ms)
+            current = await manager.start(
+                env, size, mode, spawn_interval_ms=spawn_interval_ms, scenario=scenario
+            )
             queue, _ = current.channel.subscribe()
             table = partial(_run_table, blind=is_blind)
             with Live(table(current), console=console, refresh_per_second=4) as live:
@@ -285,7 +305,11 @@ def run(
                         last = f"{event['citizen_id']}: {d['decision']} — {d['final_thought']}"
                     live.update(table(current, last))
             await manager.wait(current.run_id)
-            _print_realism(realism_report(current.outcomes, manager.people))
+            _print_realism(
+                realism_report(
+                    current.outcomes, manager.people, bundle_word=bundle_word(current.scenario)
+                )
+            )
             console.print(
                 f"\nRecording: runs/{current.run_id}/events.jsonl · status {current.status}"
             )
@@ -313,7 +337,13 @@ def decisions_cmd(
     from rich.markdown import Markdown
 
     from flagtown.personas.generator import load_personas
-    from flagtown.sim.realism import decisions_markdown, realism_markdown, realism_report
+    from flagtown.scenarios import available, get_scenario
+    from flagtown.sim.realism import (
+        bundle_word,
+        decisions_markdown,
+        realism_markdown,
+        realism_report,
+    )
     from flagtown.store.db import make_engine
     from flagtown.store.repo import Repo
 
@@ -325,14 +355,16 @@ def decisions_cmd(
         raise typer.Exit(1)
     people = load_personas()
     outcomes = repo.outcomes(run_id)
+    pack = get_scenario(row.scenario) if row.scenario in available() else get_scenario()
+    word = bundle_word(pack)
     text = "\n".join(
         [
             f"# {run_id} · {row.environment} · {row.mode} · model `{row.model}` · "
             f"prompt `{row.prompt_version}`",
             "",
-            *realism_markdown(realism_report(outcomes, people)),
+            *realism_markdown(realism_report(outcomes, people, bundle_word=word)),
             "",
-            *decisions_markdown(outcomes, people, limit=limit, blind=blind),
+            *decisions_markdown(outcomes, people, limit=limit, blind=blind, bundle_word=word),
         ]
     )
     if out is not None:
@@ -503,17 +535,21 @@ def import_sample_cmd(
     ),
 ) -> None:
     """Load a committed sample run into the database, so it can be briefed (no tokens spent)."""
+    import json as json_module
+
     from flagtown.personas.generator import load_personas
+    from flagtown.scenarios import get_scenario
     from flagtown.sim.export import import_sample
-    from flagtown.stall.scenario import KULHAD_CORNER
     from flagtown.store.db import make_engine
     from flagtown.store.repo import Repo
 
     settings = _load_or_exit()
     repo = Repo(make_engine(settings.database_url))
     try:
+        meta = json_module.loads((source / "run.json").read_text(encoding="utf-8"))
+        pack = get_scenario(meta.get("scenario") or settings.scenario)
         run_id, imported = import_sample(
-            source, repo, Path(settings.runs_dir), load_personas(), KULHAD_CORNER
+            source, repo, Path(settings.runs_dir), load_personas(), pack
         )
     except FlagTownError as exc:
         console.print(f"[bold red]Not imported:[/] {exc}")
@@ -751,7 +787,8 @@ def results_record(
             "Copy the numbers from the experiment's Results panel. Leave optional ones blank."
         )
         variants = {}
-        for name in ("a_la_carte", "combo_first"):
+        pack = mayor.runs.scenario_for(run_id)
+        for name in pack.variants:
             exposures = typer.prompt(f"{name}: exposures (identities)", type=int)
             conversions = typer.prompt(f"{name}: conversions", type=int)
             low = typer.prompt(
@@ -765,11 +802,13 @@ def results_record(
                 block["credible_interval"] = [float(low) / 100, float(high) / 100]
             variants[name] = block
         win = typer.prompt(
-            "combo_first: probability of being best % (optional)", default="", show_default=False
+            f"{pack.treatment}: probability of being best % (optional)",
+            default="",
+            show_default=False,
         )
         payload = {
             "variants": variants,
-            "win_probability": {"combo_first": float(win) / 100} if win else None,
+            "win_probability": {pack.treatment: float(win) / 100} if win else None,
             "entered_by": typer.prompt("Your name", default="", show_default=False) or None,
             "notes": typer.prompt("Notes (optional)", default="", show_default=False) or None,
         }
@@ -781,6 +820,10 @@ def results_record(
     except ValidationError as exc:
         console.print(f"[bold red]Not recorded:[/] {exc.errors()[0]['msg']}")
         raise typer.Exit(1) from None
+    unknown = body.unknown_variants(mayor.runs.scenario_for(run_id))
+    if unknown:
+        console.print(f"[bold red]Not recorded:[/] unknown variants {unknown} for this run")
+        raise typer.Exit(1)
     row = record_result(mayor.repo, run_id, body)
     console.print(f"Recorded result #{row.id} for {run_id} (source {row.source}).")
 
@@ -797,13 +840,34 @@ def results_fetch(run_id: Annotated[str, typer.Argument()]) -> None:
         console.print(f"[red]No run {run_id}.[/]")
         raise typer.Exit(1)
     try:
-        body = fetch_result(settings, run.environment)
+        body = fetch_result(settings, run.environment, mayor.runs.scenario_for(run_id))
     except (FlagTownError, ConfigError) as exc:
         console.print(f"[bold red]Not fetched:[/] {exc}")
         raise typer.Exit(1) from None
     row = record_result(mayor.repo, run_id, body)
     shown = ", ".join(f"{name}: {v.conversions}/{v.exposures}" for name, v in body.variants.items())
     console.print(f"Recorded result #{row.id} for {run_id} from Flagsmith ({shown}).")
+
+
+@app.command("scenarios")
+def scenarios_cmd() -> None:
+    """List the scenario packs: any A/B test FlagTown can run is a folder (D-030)."""
+    from flagtown.scenarios import available, get_scenario
+
+    table = Table(title="Scenario packs (backend/flagtown/scenarios/)")
+    for column in ("key", "experiment", "flag", "metric", "variants", "items"):
+        table.add_column(column)
+    for key in available():
+        info = get_scenario(key).summary()
+        table.add_row(
+            key,
+            info["experiment"],
+            info["flag"],
+            info["metric_event"],
+            " vs ".join(info["variants"]),
+            str(info["items"]),
+        )
+    console.print(table)
 
 
 personas_app = typer.Typer(help="The 400 synthetic citizens (B9).", no_args_is_help=True)
