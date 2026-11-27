@@ -1,1 +1,1 @@
-"""Mayor agent (B15): facts, memo, proposals, approval, executor. Built in Phase 6."""
+"""The Mayor agent (B15): facts → memo → proposals → human approval → executor → audit log."""

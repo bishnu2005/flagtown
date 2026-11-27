@@ -8,17 +8,14 @@ import json
 from typing import Any, Literal
 
 from fastapi import APIRouter, Query, Request
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, Field
 
 from flagtown.api.citizens import check_segment
-from flagtown.core.clock import iso_now
 from flagtown.core.errors import FlagTownError
-from flagtown.experiment import VARIANTS
+from flagtown.mayor.results import FlagsmithResultIn, record_result
 from flagtown.sim.runner import Run, RunManager, RunNotFound
 from flagtown.sim.stats import Outcome, compute_stats
 from flagtown.store.models import FlagsmithResultRow, RunRow
-
-VARIANT_VALUES = tuple(v.value for v in VARIANTS)
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
 
@@ -345,56 +342,6 @@ async def run_decision(run_id: str, citizen_id: str, request: Request) -> Decisi
 # ---------------------------------------------------------------------- the official result
 
 
-class VariantResultIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    exposures: int = Field(ge=0)
-    conversions: int = Field(ge=0)
-    conversion_rate: float | None = Field(None, ge=0, le=1)
-    credible_interval: tuple[float, float] | None = Field(
-        None, description="[low, high] of the conversion rate, each 0–1"
-    )
-
-    @model_validator(mode="after")
-    def _consistent(self) -> VariantResultIn:
-        if self.conversions > self.exposures:
-            raise ValueError("conversions can't exceed exposures")
-        if self.credible_interval is not None:
-            low, high = self.credible_interval
-            if not 0 <= low <= high <= 1:
-                raise ValueError("credible_interval must be [low, high] with 0 ≤ low ≤ high ≤ 1")
-        return self
-
-
-class FlagsmithResultIn(BaseModel):
-    """The official result: typed in from the dashboard, or fetched from Flagsmith's API."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    source: Literal["entered_from_dashboard", "flagsmith_api"] = "entered_from_dashboard"
-    experiment_id: int | None = None
-    variants: dict[str, VariantResultIn] = Field(min_length=1)
-    win_probability: dict[str, float] | None = None
-    winner: str | None = None
-    entered_by: str | None = Field(None, max_length=80)
-    notes: str | None = Field(None, max_length=2000)
-    raw: dict[str, Any] | None = Field(None, description="Flagsmith's own payload, when fetched")
-
-    @model_validator(mode="after")
-    def _known_variants(self) -> FlagsmithResultIn:
-        unknown = set(self.variants) - set(VARIANT_VALUES)
-        if unknown:
-            raise ValueError(f"unknown variants {sorted(unknown)}; use {list(VARIANT_VALUES)}")
-        for name, p in (self.win_probability or {}).items():
-            if name not in VARIANT_VALUES:
-                raise ValueError(f"win_probability names an unknown variant {name!r}")
-            if not 0 <= p <= 1:
-                raise ValueError("win_probability values must be between 0 and 1")
-        if self.winner is not None and self.winner not in VARIANT_VALUES:
-            raise ValueError(f"winner must be one of {list(VARIANT_VALUES)}")
-        return self
-
-
 @router.post(
     "/{run_id}/flagsmith-result",
     status_code=201,
@@ -406,15 +353,6 @@ async def record_flagsmith_result(
 ) -> FlagsmithResultOut:
     manager: RunManager = request.app.state.runs
     _require_run(manager, run_id)
-    row = manager.repo.add_flagsmith_result(
-        FlagsmithResultRow(
-            run_id=run_id,
-            experiment_id=body.experiment_id,
-            source=body.source,
-            payload_json=json.dumps(body.model_dump(mode="json"), ensure_ascii=False),
-            recorded_at=iso_now(),
-        )
-    )
-    result = _result_out(row)
+    result = _result_out(record_result(manager.repo, run_id, body))
     assert result is not None
     return result

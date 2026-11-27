@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 22:14 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 22:41 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -10,7 +10,7 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 22:14 IST
 | 3 | Simulation engine (offline) | MUST | passed | Sat 28 Nov 01:00 IST | Fri 27 Nov 21:25 IST | [phase-3](docs/gates/phase-3.md) |
 | 4 | Real citizens (LLM) | MUST | building | Sat 28 Nov 11:30 IST | — (gate PENDING: automated + live ✅, waiting for H1, H2) | [phase-4](docs/gates/phase-4.md) |
 | 5 | API, stats, world flags | MUST | building | Sat 28 Nov 14:00 IST | — (gate PENDING: automated + live ✅, waiting for H1) | [phase-5](docs/gates/phase-5.md) |
-| 6 | Mayor agent | MUST | todo | Sat 28 Nov 17:00 IST | — | — |
+| 6 | Mayor agent | MUST | building | Sat 28 Nov 17:00 IST | — (gate PENDING: automated + live ✅, waiting for H1) | [phase-6](docs/gates/phase-6.md) |
 | 7 | Official Production run | MUST | todo | Sat 28 Nov 18:30 IST | — | — |
 | 8 | Calibration page + deploy docs | SHOULD | todo | Sat 28 Nov 21:00 IST | — | — |
 | 9 | Results and docs | MUST | todo | Sun 29 Nov 12:00 IST | — | — |
@@ -35,6 +35,13 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 22:14 IST
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-27 22:41 IST — Phase 6 in progress
+- Built: Mayor facts (local mirror + Wilson intervals + exact Beta posterior, quotes by fixed rules, verdict in code), memo (code template + LLM narrative `mayor_v1.md`, strict number check, 2 regenerations then template), proposals (toggle_flag, create_followup_flag, set_winner_value; exact argv commands), approval state machine (typed environment for Production, experiment_ended for set_winner_value), executor (CLI first, verified Admin API fallback for toggles, dry-run, an audit row per attempt + a closing executed/failed row), `flagtown mayor brief|memo|list|approve|reject|execute`, `flagtown results record|fetch`, `flagtown import-sample`, Mayor + audit API (plus `POST …/execute`).
+- Gate: 420/420 automated · live: pass (Mayor toggle via CLI read back by the SDK in 5.5 s, audit `executed`; Admin API fallback read back in 5.4 s; banner reverted) · human: H1 ⏳ (docs/gates/phase-6-memo.md). Batched now (D-021).
+- Decisions: D-026 (Mayor design, verified versioning API, results payload, set_winner via weights after MT-14), D-027 (≈ 45 min manual baseline, an estimate)
+- Problems / fixes: random ids could have lent digits to the number check, so the narrative is now checked against numeric facts only. The first live memo misattributed a leave reason and mentioned pooled counts with no official result, so the Mayor prompt now keeps each menu's reasons separate (the citizen prompt is untouched).
+- Next: the user confirms the batched human checks (Phase 4 H1/H2, Phase 5 H1, Phase 6 H1) → gates rerun with CONFIRM → tags. Then Phase 7 (needs typed Production approval).
+
 ### 2026-11-27 22:14 IST — Phase 5 in progress
 - Built: the full B13 REST contract (config, citizens + detail, run stats with the Flagsmith result, decisions + detail with snapshot and menu, flagsmith-result, world, stall menu + cart), stats with the over-budget count, world poller (only during runs; `world.flags_changed` on the stream and in run.json), `GET /api/world` with a one-interval cache, `flagtown world show|watch`, `flagtown export-sample`, `samples/demo-run/` (the Phase 4 live run), replay from samples on a fresh clone, generated `docs/API.md` (`make api-docs`).
 - Gate: 364/364 automated · live: pass (real Development banner flip through the CLI: event 6.5 s after the toggle, revert 1.6 s; flag reverted) · human: H1 ⏳ (toggle in the dashboard while `uv run flagtown world watch` runs). Batched until after Phase 6 (D-021).

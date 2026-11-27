@@ -36,6 +36,13 @@ Error codes include `validation_error` (422), `bad_request` (400), `not_found` /
 | `GET /api/world` | Festival banner and default language | `environment`: "development" / "production" / "calibration", default "development" | — | 200 `WorldResponse` |
 | `GET /api/stall/menu` | The visitor's menu (records the exposure) | `identifier`: string, required<br>`environment`: "development" / "production" / "calibration", required | — | 200 `MenuResponse` |
 | `POST /api/stall/cart` | Add to cart: sends add_to_cart | — | `CartRequest` | 200 `CartResponse` |
+| `POST /api/mayor/brief/{run_id}` | Generate the Mayor's memo and proposals for a finished run | `use_llm`: boolean, default true | — | 201 `BriefResponse` |
+| `GET /api/mayor/memos/{memo_id}` | One memo | — | — | 200 `MemoOut` |
+| `GET /api/mayor/proposals` | Proposals, newest first | `status`: string or null<br>`run_id`: string or null | — | 200 `list[ProposalOut]` |
+| `POST /api/mayor/proposals/{proposal_id}/approve` | Approve (Production needs the typed environment name) | — | `ApproveRequest` | 200 `ProposalOut` |
+| `POST /api/mayor/proposals/{proposal_id}/reject` | Reject | — | `RejectRequest` | 200 `ProposalOut` |
+| `POST /api/mayor/proposals/{proposal_id}/execute` | Run an approved proposal (dry_run: show the exact commands, change nothing) | — | `ExecuteRequest` | 200 `ExecutionOut` |
+| `GET /api/audit` | Audit log, newest first | `limit`: integer, default 100, ≥1, ≤500 | — | 200 `list[AuditOut]` |
 
 ## WebSocket: `WS /ws/runs/{run_id}?replay=false&speed=1`
 
@@ -78,12 +85,51 @@ WebSocket routes: `WS /ws/runs/{run_id}`
 
 Request and response models, from the OpenAPI schema.
 
+### `ApproveRequest`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `approver` | string | yes | min length 1; max length 80 |
+| `confirm_environment` | string or null | no | The proposal's environment, typed; required (exactly) for production |
+| `experiment_ended` | boolean | no | Required true for set_winner_value: the experiment has ended (MT-14); default false |
+
+### `AttemptOut`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `command` | string | yes |  |
+| `via` | "flagsmith-cli" / "admin-api" / "dry-run" | yes |  |
+| `outcome` | "ok" / "error" / "dry_run" | yes |  |
+| `detail` | string or null | yes |  |
+
+### `AuditOut`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | integer | yes |  |
+| `at` | string | yes |  |
+| `actor` | string | yes |  |
+| `action` | string | yes |  |
+| `proposal_id` | string or null | yes |  |
+| `environment` | string or null | yes |  |
+| `command` | string or null | yes |  |
+| `outcome` | string | yes |  |
+| `detail` | string or null | yes |  |
+| `dry_run` | boolean | yes |  |
+
 ### `BannerOut`
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `enabled` | boolean | yes |  |
 | `text` | string or null | yes |  |
+
+### `BriefResponse`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `memo` | MemoOut | yes |  |
+| `proposals` | list[ProposalOut] | yes |  |
 
 ### `CartRequest`
 
@@ -233,6 +279,21 @@ Request and response models, from the OpenAPI schema.
 | `error_stage` | string or null | yes |  |
 | `created_at` | string or null | yes |  |
 
+### `ExecuteRequest`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `actor` | string | yes | min length 1; max length 80 |
+| `dry_run` | boolean | no | default false |
+
+### `ExecutionOut`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `proposal` | ProposalOut | yes |  |
+| `dry_run` | boolean | yes |  |
+| `attempts` | list[AttemptOut] | yes |  |
+
 ### `ExperimentInfo`
 
 | Field | Type | Required | Notes |
@@ -319,6 +380,18 @@ The official result: typed in from the dashboard, or fetched from Flagsmith's AP
 | `model` | string or null | yes |  |
 | `configured` | boolean | yes |  |
 
+### `MemoOut`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `memo_id` | string | yes |  |
+| `run_id` | string | yes |  |
+| `markdown` | string | yes |  |
+| `facts` | object | yes |  |
+| `created_at` | string | yes |  |
+| `source` | "llm" / "template_fallback" / "template" | yes |  |
+| `model` | string or null | yes |  |
+
 ### `MenuItemOut`
 
 | Field | Type | Required | Notes |
@@ -367,6 +440,27 @@ The official result: typed in from the dashboard, or fetched from Flagsmith's AP
 | `sha256` | string | yes |  |
 | `render_sha256` | string | yes |  |
 
+### `ProposalOut`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `run_id` | string or null | yes |  |
+| `memo_id` | string or null | yes |  |
+| `kind` | "set_winner_value" / "create_followup_flag" / "toggle_flag" | yes |  |
+| `title` | string | yes |  |
+| `rationale` | string | yes |  |
+| `environment` | string | yes |  |
+| `risk` | string | yes |  |
+| `reversible` | boolean | yes |  |
+| `commands` | list[string] | yes | Exact commands, verbatim: what runs is what you see |
+| `status` | "pending" / "approved" / "rejected" / "executed" / "failed" | yes |  |
+| `created_at` | string | yes |  |
+| `decided_by` | string or null | yes |  |
+| `decided_at` | string or null | yes |  |
+| `executed_at` | string or null | yes |  |
+| `result` | object or null | yes |  |
+
 ### `Quality`
 
 | Field | Type | Required | Notes |
@@ -379,6 +473,13 @@ The official result: typed in from the dashboard, or fetched from Flagsmith's AP
 |---|---|---|---|
 | `tag` | string | yes |  |
 | `count` | integer | yes |  |
+
+### `RejectRequest`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `approver` | string | yes | min length 1; max length 80 |
+| `reason` | string or null | no |  |
 
 ### `RunStatsResponse`
 

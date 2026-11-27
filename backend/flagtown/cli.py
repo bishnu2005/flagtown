@@ -400,6 +400,307 @@ def world_watch(
         raise typer.Exit(1) from None
 
 
+@app.command("import-sample")
+def import_sample_cmd(
+    source: Annotated[Path, typer.Option("--from", help="A sample folder.")] = Path(
+        "samples/demo-run"
+    ),
+) -> None:
+    """Load a committed sample run into the database, so it can be briefed (no tokens spent)."""
+    from flagtown.personas.generator import load_personas
+    from flagtown.sim.export import import_sample
+    from flagtown.stall.scenario import KULHAD_CORNER
+    from flagtown.store.db import make_engine
+    from flagtown.store.repo import Repo
+
+    settings = _load_or_exit()
+    repo = Repo(make_engine(settings.database_url))
+    try:
+        run_id, imported = import_sample(
+            source, repo, Path(settings.runs_dir), load_personas(), KULHAD_CORNER
+        )
+    except FlagTownError as exc:
+        console.print(f"[bold red]Not imported:[/] {exc}")
+        raise typer.Exit(1) from None
+    state = "imported" if imported else "already in the database"
+    console.print(f"{run_id}: {state}. Next: uv run flagtown mayor brief {run_id}")
+
+
+# ---------------------------------------------------------------------- the Mayor (B15)
+
+mayor_app = typer.Typer(
+    help="The Mayor: memo, proposals, human approval (B15).", no_args_is_help=True
+)
+app.add_typer(mayor_app, name="mayor")
+results_app = typer.Typer(
+    help="The official Flagsmith result of a run (B15.1).", no_args_is_help=True
+)
+app.add_typer(results_app, name="results")
+REFUSED_EXIT = 3
+
+
+def _mayor_service(settings: Settings):
+    from flagtown.mayor.service import MayorService
+    from flagtown.sim.runner import RunManager
+    from flagtown.store.db import make_engine
+    from flagtown.store.repo import Repo
+
+    repo = Repo(make_engine(settings.database_url))
+    runs = RunManager(settings, repo=repo)
+    return MayorService(settings, repo, runs, runs.llm)
+
+
+def _proposals_table(rows) -> Table:
+    from flagtown.mayor.service import proposal_json
+
+    table = Table(title="Proposals (nothing runs until a human approves it)", show_lines=True)
+    for column in ("id", "kind", "env", "risk", "status", "title / commands"):
+        table.add_column(column)
+    for row in rows:
+        p = proposal_json(row)
+        commands = "\n".join(f"$ {c}" for c in p["commands"])
+        table.add_row(
+            p["id"],
+            p["kind"],
+            p["environment"],
+            p["risk"],
+            p["status"],
+            f"{p['title']}\n{commands}",
+        )
+    return table
+
+
+@mayor_app.command("brief")
+def mayor_brief(
+    run_id: Annotated[str, typer.Argument(help="A finished run.")],
+    no_llm: Annotated[bool, typer.Option("--no-llm", help="Template narrative only.")] = False,
+) -> None:
+    """Write the Mayor's memo and proposals for a finished run."""
+    import asyncio
+
+    from rich.markdown import Markdown
+
+    settings = _load_or_exit()
+    mayor = _mayor_service(settings)
+
+    async def main():
+        try:
+            return await mayor.brief(run_id, use_llm=not no_llm, actor="cli")
+        finally:
+            await mayor.runs.llm.aclose()
+
+    try:
+        result = asyncio.run(main())
+    except FlagTownError as exc:
+        console.print(f"[bold red]No brief:[/] {exc}")
+        raise typer.Exit(1) from None
+    console.print(Markdown(result.memo.markdown))
+    console.print(_proposals_table(result.proposals))
+    console.print(f"memo {result.memo.memo_id} · narrative: {result.memo.source}")
+
+
+@mayor_app.command("memo")
+def mayor_memo(memo_id: Annotated[str, typer.Argument()]) -> None:
+    """Print a stored memo."""
+    from rich.markdown import Markdown
+
+    mayor = _mayor_service(_load_or_exit())
+    try:
+        console.print(Markdown(mayor.memo(memo_id).markdown))
+    except FlagTownError as exc:
+        console.print(f"[red]{exc}[/]")
+        raise typer.Exit(1) from None
+
+
+@mayor_app.command("list")
+def mayor_list(
+    status: Annotated[
+        str | None, typer.Option(help="pending, approved, rejected, executed, failed")
+    ] = None,
+) -> None:
+    """List proposals, newest first."""
+    mayor = _mayor_service(_load_or_exit())
+    console.print(_proposals_table(mayor.repo.list_proposals(status=status)))
+
+
+@mayor_app.command("approve")
+def mayor_approve(
+    proposal_id: Annotated[str, typer.Argument()],
+    by: Annotated[str, typer.Option("--by", help="Your name, for the audit log.")],
+    confirm_environment: Annotated[
+        str | None, typer.Option(help="Skip the prompt: the environment name, typed.")
+    ] = None,
+    experiment_ended: Annotated[
+        bool, typer.Option(help="set_winner_value only: the experiment has ended (MT-14).")
+    ] = False,
+) -> None:
+    """Approve a proposal. You have to type its environment name (B15.4)."""
+    from flagtown.mayor.proposals import ConfirmationRequired, ExperimentNotEnded
+    from flagtown.mayor.service import proposal_json
+
+    mayor = _mayor_service(_load_or_exit())
+    try:
+        row = mayor.proposal(proposal_id)
+    except FlagTownError as exc:
+        console.print(f"[red]{exc}[/]")
+        raise typer.Exit(1) from None
+    p = proposal_json(row)
+    console.print(f"[bold]{p['title']}[/] ({p['kind']}, {p['environment']}, risk {p['risk']})")
+    for command in p["commands"]:
+        console.print(f"  $ {command}", markup=False)
+    typed = confirm_environment
+    if typed is None:
+        typed = typer.prompt(
+            f"Type the environment name to approve ({row.environment})",
+            default="",
+            show_default=False,
+        )
+    ended = experiment_ended
+    if row.kind == "set_winner_value" and not ended:
+        answer = typer.prompt(
+            "Has the experiment ended in the Flagsmith dashboard (MT-14)? Type 'ended' to confirm",
+            default="",
+            show_default=False,
+        )
+        ended = answer.strip().lower() == "ended"
+    try:
+        updated = mayor.approve(
+            proposal_id, approver=by, confirm_environment=typed, experiment_ended=ended
+        )
+    except (ConfirmationRequired, ExperimentNotEnded) as exc:
+        console.print(f"[bold red]Refused:[/] {exc}")
+        raise typer.Exit(REFUSED_EXIT) from None
+    except FlagTownError as exc:
+        console.print(f"[bold red]Not approved:[/] {exc}")
+        raise typer.Exit(1) from None
+    console.print(
+        f"{updated.id} approved by {updated.decided_by}. Run it: flagtown mayor execute {updated.id}"
+    )
+
+
+@mayor_app.command("reject")
+def mayor_reject(
+    proposal_id: Annotated[str, typer.Argument()],
+    by: Annotated[str, typer.Option("--by")],
+    reason: Annotated[str | None, typer.Option()] = None,
+) -> None:
+    """Reject a pending proposal."""
+    mayor = _mayor_service(_load_or_exit())
+    try:
+        updated = mayor.reject(proposal_id, approver=by, reason=reason)
+    except FlagTownError as exc:
+        console.print(f"[bold red]Not rejected:[/] {exc}")
+        raise typer.Exit(1) from None
+    console.print(f"{updated.id} rejected by {updated.decided_by}.")
+
+
+@mayor_app.command("execute")
+def mayor_execute(
+    proposal_id: Annotated[str, typer.Argument()],
+    by: Annotated[str, typer.Option("--by")] = "cli",
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Show the exact commands only.")
+    ] = False,
+) -> None:
+    """Run an approved proposal (CLI first, verified Admin API fallback). Every attempt is audited."""
+    mayor = _mayor_service(_load_or_exit())
+    try:
+        report = mayor.execute(proposal_id, actor=by, dry_run=dry_run)
+    except FlagTownError as exc:
+        console.print(f"[bold red]Not run:[/] {exc}")
+        raise typer.Exit(1) from None
+    for attempt in report.attempts:
+        mark = {"ok": "✅", "error": "❌", "dry_run": "👀"}[attempt.outcome]
+        console.print(f"{mark} [{attempt.via}] {attempt.command}", markup=False)
+        if attempt.detail and attempt.outcome != "dry_run":
+            console.print(f"   {attempt.detail[:300]}", markup=False)
+    label = "dry run: nothing was changed" if dry_run else report.status
+    console.print(f"{proposal_id}: {label}")
+    if report.status == "failed":
+        raise typer.Exit(1)
+
+
+@results_app.command("record")
+def results_record(
+    run_id: Annotated[str, typer.Argument()],
+    from_json: Annotated[
+        Path | None, typer.Option("--from-json", help="A JSON file instead of the prompts.")
+    ] = None,
+) -> None:
+    """Type in the official numbers from the Flagsmith dashboard's Results panel."""
+    import json as json_module
+
+    from pydantic import ValidationError
+
+    from flagtown.mayor.results import FlagsmithResultIn, record_result
+
+    settings = _load_or_exit()
+    mayor = _mayor_service(settings)
+    if mayor.repo.get_run(run_id) is None:
+        console.print(f"[red]No run {run_id}.[/]")
+        raise typer.Exit(1)
+    if from_json is not None:
+        payload = json_module.loads(from_json.read_text(encoding="utf-8"))
+    else:
+        console.print(
+            "Copy the numbers from the experiment's Results panel. Leave optional ones blank."
+        )
+        variants = {}
+        for name in ("a_la_carte", "combo_first"):
+            exposures = typer.prompt(f"{name}: exposures (identities)", type=int)
+            conversions = typer.prompt(f"{name}: conversions", type=int)
+            low = typer.prompt(
+                f"{name}: credible interval low % (optional)", default="", show_default=False
+            )
+            high = typer.prompt(
+                f"{name}: credible interval high % (optional)", default="", show_default=False
+            )
+            block = {"exposures": exposures, "conversions": conversions}
+            if low and high:
+                block["credible_interval"] = [float(low) / 100, float(high) / 100]
+            variants[name] = block
+        win = typer.prompt(
+            "combo_first: probability of being best % (optional)", default="", show_default=False
+        )
+        payload = {
+            "variants": variants,
+            "win_probability": {"combo_first": float(win) / 100} if win else None,
+            "entered_by": typer.prompt("Your name", default="", show_default=False) or None,
+            "notes": typer.prompt("Notes (optional)", default="", show_default=False) or None,
+        }
+        experiment_id = typer.prompt("Experiment id (optional)", default="", show_default=False)
+        if experiment_id:
+            payload["experiment_id"] = int(experiment_id)
+    try:
+        body = FlagsmithResultIn.model_validate({"source": "entered_from_dashboard", **payload})
+    except ValidationError as exc:
+        console.print(f"[bold red]Not recorded:[/] {exc.errors()[0]['msg']}")
+        raise typer.Exit(1) from None
+    row = record_result(mayor.repo, run_id, body)
+    console.print(f"Recorded result #{row.id} for {run_id} (source {row.source}).")
+
+
+@results_app.command("fetch")
+def results_fetch(run_id: Annotated[str, typer.Argument()]) -> None:
+    """Read the official result from Flagsmith's experiment results API and record it."""
+    from flagtown.mayor.results import fetch_result, record_result
+
+    settings = _load_or_exit()
+    mayor = _mayor_service(settings)
+    run = mayor.repo.get_run(run_id)
+    if run is None:
+        console.print(f"[red]No run {run_id}.[/]")
+        raise typer.Exit(1)
+    try:
+        body = fetch_result(settings, run.environment)
+    except (FlagTownError, ConfigError) as exc:
+        console.print(f"[bold red]Not fetched:[/] {exc}")
+        raise typer.Exit(1) from None
+    row = record_result(mayor.repo, run_id, body)
+    shown = ", ".join(f"{name}: {v.conversions}/{v.exposures}" for name, v in body.variants.items())
+    console.print(f"Recorded result #{row.id} for {run_id} from Flagsmith ({shown}).")
+
+
 personas_app = typer.Typer(help="The 400 synthetic citizens (B9).", no_args_is_help=True)
 app.add_typer(personas_app, name="personas")
 

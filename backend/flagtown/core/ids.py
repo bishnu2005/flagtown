@@ -31,3 +31,9 @@ def run4(run_id: str) -> str:
 
 def citizen_identifier(environment: str, run_id: str, citizen_id: str) -> str:
     return f"ft-{ENV_SHORT[environment]}-{run4(run_id)}-{citizen_id}"
+
+
+def new_id(prefix: str, now: datetime | None = None) -> str:
+    """`<prefix>_<YYYYMMDD-HHMM>_<4 base32>`, e.g. memo_20261128-0930_ab3k (memos, proposals)."""
+    stamp = (now or utc_now()).strftime("%Y%m%d-%H%M")
+    return f"{prefix}_{stamp}_{''.join(secrets.choice(BASE32) for _ in range(4))}"

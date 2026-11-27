@@ -35,6 +35,15 @@ ROUTES_BY_PHASE: dict[int, set[tuple[str, str]]] = {
         ("GET", "/api/stall/menu"),
         ("POST", "/api/stall/cart"),
     },
+    6: {
+        ("POST", "/api/mayor/brief/{run_id}"),
+        ("GET", "/api/mayor/memos/{memo_id}"),
+        ("GET", "/api/mayor/proposals"),
+        ("POST", "/api/mayor/proposals/{proposal_id}/approve"),
+        ("POST", "/api/mayor/proposals/{proposal_id}/reject"),
+        ("POST", "/api/mayor/proposals/{proposal_id}/execute"),
+        ("GET", "/api/audit"),
+    },
 }
 
 

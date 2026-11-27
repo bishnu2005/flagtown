@@ -10,13 +10,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from flagtown import __version__, git_sha
-from flagtown.api import citizens, health, runs, stall, world, ws
+from flagtown.api import citizens, health, mayor, runs, stall, world, ws
 from flagtown.config import Settings, get_settings
 from flagtown.core.errors import install_error_handlers
 from flagtown.core.events import EventBus
 from flagtown.flags.gateway import GatewayFactory, GatewayRegistry
 from flagtown.flags.world import WorldService
 from flagtown.logging import configure_logging
+from flagtown.mayor.service import MayorService
 from flagtown.personas.generator import load_personas
 from flagtown.sim.runner import RunManager
 from flagtown.store.db import make_engine
@@ -34,6 +35,7 @@ def create_app(
     repo = Repo(make_engine(settings.database_url))  # B18: tables are created here, on startup
     run_manager = RunManager(settings, repo=repo, bus=EventBus(), gateways=gateways)
     world_service = WorldService(gateways, settings.world_poll_interval_s, run_manager.world_poller)
+    mayor_service = MayorService(settings, repo, run_manager, run_manager.llm)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -59,6 +61,7 @@ def create_app(
     app.state.repo = repo
     app.state.runs = run_manager
     app.state.world = world_service
+    app.state.mayor = mayor_service
     app.state.stall_exposed = set()  # (environment, identifier) pairs exposed via /api/stall/menu
     app.add_middleware(
         CORSMiddleware,
@@ -72,5 +75,6 @@ def create_app(
     app.include_router(runs.router)
     app.include_router(world.router)
     app.include_router(stall.router)
+    app.include_router(mayor.router)
     app.include_router(ws.router)
     return app

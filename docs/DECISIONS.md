@@ -264,3 +264,61 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
 - **docs/API.md** is generated from the OpenAPI schema plus `core/events.EVENT_TYPES` (`make api-docs`), and Gate 5 diffs it. FastAPI 0.165 keeps included routers as `_IncludedRouter` wrappers, so routes are found by walking `original_router.routes`.
 - **Sample:** `samples/demo-run/` is the Phase 4 live Development run `run_20261127-1615_dev_6tlh` (20 real LLM citizens, 164 events). WS replay and `flagtown replay` fall back to `samples/` when `runs/` doesn't have the run, so a fresh clone can replay it.
 - **Dev dependency:** `httpx2==2.16.2`, the transport Starlette's TestClient prefers. It used to come in through `openai` (D-022).
+
+## D-026 Mayor agent: facts in code, a checked narrative, exact commands, gated execution — 2026-11-27 22:38 IST
+- **Facts (code):**
+  - Local-mirror stats per variant, with a Wilson 95% interval per rate and the difference in percentage points.
+  - P(combo_first converts better) from Beta(1,1) posteriors, exact and closed-form (no sampling).
+  - Segments, top and leave reasons, the felt_pushy guardrail, and over-budget carts (D-024).
+  - Up to 3 quotes per variant, picked by fixed rules.
+  - The latest official result, with its source.
+  - The verdict, decided in code:
+    - Flagsmith P(best) ≥ 95% names a winner.
+    - Otherwise it's "no clear winner", "official result without inference yet", or "awaiting the official result" plus the local direction.
+- **Memo:**
+  - A code template fills every table and figure. The LLM (`mayor_v1.md`) writes only verdict, why, caveats and next steps, as JSON.
+  - Check 1: every number in the narrative must be a numeric fact, written as is or as a rounding or ×100 form, or a number a citizen quoted. Digits inside ids, hashes or timestamps don't count.
+  - Check 2: every number in the whole memo must appear in the facts.
+  - Spelled-out quantities ("twice", "thirty", "half") are rejected too.
+  - A failing memo is sent back with its reasons, at most 2 more times, then the template sentences replace the narrative. LLM errors fall back the same way.
+  - Mock runs always use the template, so they spend no tokens.
+- **Narrative fix after the first live memo:** that memo gave combo_first a coffee reason that only a_la_carte leavers had, and talked about pooled counts when there was no official result. No number check can catch slips like these. So `mayor_v1.md` now keeps each menu's reasons to that menu, and mentions Flagsmith's counts only when a result exists. The Mayor prompt isn't frozen. Only the citizen prompt is (A6).
+- **Proposals (code, never the LLM):**
+  - The command shown is `shlex.join(argv)` of what runs. Credentials travel in environment variables.
+  - The client-side environment key is public in Flagsmith's model (browsers use it), so it's shown in commands.
+  - `toggle_flag`: Development only. The festival banner, turned the other way from how it ended the run.
+  - `create_followup_flag`: 2–3 variants named after the top leave reasons, each at weight 0, the flag off, and no experiment started.
+  - `set_winner_value`: Production only, and only with an official winner. It's `flag update stall_menu_layout --weight combo_first=100|0`, run after the experiment has ended (MT-14), because the flag is locked while it runs.
+    - This replaces D-012's idea of calling the experiment's `complete` action. That action's request body isn't verified, and the brief has the human end the experiment in the dashboard anyway.
+  - A proposal that needs an environment key is skipped, and noted in the facts, when the Admin API isn't configured.
+- **Approval:**
+  - Only `pending → approved | rejected` and `approved → executed | failed` are allowed.
+  - Production needs `confirm_environment` to be exactly `"production"`. Elsewhere, a typed name must match.
+  - set_winner_value also needs `experiment_ended: true`. Refusals are HTTP 403, or CLI exit code 3, and are audited.
+  - The CLI always asks for the environment name to be typed.
+  - Approving and running are separate steps, so `POST /api/mayor/proposals/{id}/execute` is added to B13's table, and dry-run is allowed before approval.
+- **Executor:**
+  - Runs the Flagsmith CLI first.
+  - The Admin API fallback exists only where it was verified: `set_enabled`. These environments use v2 feature versioning, so it does `POST /api/v1/environments/<env id>/features/<feature id>/versions/` with `publish_immediately` and `feature_states_to_update: [{feature_segment: null, enabled, feature_state_value}]`. The value is copied from the live version.
+    - Without versioning, it does `PATCH …/featurestates/<id>/`.
+    - Verified from Flagsmith's source (`features/versioning/*`) and against Development itself, where the live test read the change back through the SDK in 5.4 s.
+  - Other kinds have no fallback: a CLI failure is final for them, and is audited.
+  - Every attempt writes an `audit_log` row: dry run, CLI, fallback, refusal, plus a closing `executed` or `failed` row.
+- **Official result:**
+  - `GET …/experiments/<id>/results/` returns `n` / `sum` per Flagsmith variation key (`control` = a_la_carte), plus `is_final` and `as_of`.
+  - `inference` is null below 50 identities per variation, and its fields haven't been seen yet. So `flagtown results fetch` maps `n` → exposures and `sum` → conversions (refusing if sum > n), and keeps the whole payload in `raw`. The probability mapping comes in Phase 7, once real inference values exist.
+  - `flagtown results record` (prompts or `--from-json`) and `POST /flagsmith-result` take the dashboard numbers instead.
+- **`flagtown import-sample`** rebuilds a committed recording into the DB: decisions from the events, and snapshots re-rendered deterministically. A fresh clone can then brief the sample with no tokens or Flagsmith.
+- **Live checks (Development changes, logged):** each live test first turns the festival banner off, then the Mayor's toggle (or the fallback) turns it on, and the test turns it off again.
+
+## D-027 Time saved: the manual baseline is an estimate — 2026-11-27 22:38 IST
+- **What's measured:** every brief records its own duration in `facts.mayor.duration_s`, in the log line `mayor.brief`, and in the audit row. That covers facts, narrative and proposals. The first live memo took 1.7 s.
+- **Baseline (an estimate, not timed):** about **45 min** to do the same by hand for one run:
+  1. Open Flagsmith's Results panel and copy the numbers (≈ 3 min).
+  2. Export the decisions and pivot conversions by variant and the three segments (≈ 15 min).
+  3. Tally reason tags and leave reasons per variant (≈ 10 min).
+  4. Pick representative quotes (≈ 5 min).
+  5. Write the memo (≈ 10 min).
+  6. Look up the CLI syntax for the follow-up flag and the toggle (≈ 2 min).
+  These step times are FlagTown's own judgement, not a measurement of anyone.
+- **Consequence:** the README and the demo call it "≈ 45 min by hand (estimated) vs ~2 s". If the user times the manual steps once, the measured figure replaces this one.

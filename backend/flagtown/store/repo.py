@@ -11,7 +11,15 @@ from sqlmodel import Session, select
 
 from flagtown.personas.schema import Persona
 from flagtown.sim.stats import Outcome
-from flagtown.store.models import CitizenRow, DecisionRow, FlagsmithResultRow, RunRow
+from flagtown.store.models import (
+    AuditRow,
+    CitizenRow,
+    DecisionRow,
+    FlagsmithResultRow,
+    MemoRow,
+    ProposalRow,
+    RunRow,
+)
 
 _JSON_FIELDS = {
     "segments": "segments_json",
@@ -155,3 +163,66 @@ class Repo:
                 select(DecisionRow).where(DecisionRow.run_id == run_id).order_by(DecisionRow.id)  # type: ignore[arg-type]
             ).all()
         return [self._outcome(row) for row in rows]
+
+    # ------------------------------------------------------------------ mayor
+
+    def add_memo(self, row: MemoRow) -> MemoRow:
+        with Session(self.engine) as session:
+            session.add(row)
+            session.commit()
+            session.refresh(row)
+            return row
+
+    def get_memo(self, memo_id: str) -> MemoRow | None:
+        with Session(self.engine) as session:
+            return session.get(MemoRow, memo_id)
+
+    def add_proposal(self, row: ProposalRow) -> ProposalRow:
+        with Session(self.engine) as session:
+            session.add(row)
+            session.commit()
+            session.refresh(row)
+            return row
+
+    def get_proposal(self, proposal_id: str) -> ProposalRow | None:
+        with Session(self.engine) as session:
+            return session.get(ProposalRow, proposal_id)
+
+    def update_proposal(self, proposal_id: str, **fields: Any) -> ProposalRow:
+        with Session(self.engine) as session:
+            row = session.get(ProposalRow, proposal_id)
+            if row is None:
+                raise KeyError(proposal_id)
+            for key, value in fields.items():
+                setattr(row, key, value)
+            session.add(row)
+            session.commit()
+            session.refresh(row)
+            return row
+
+    def list_proposals(
+        self, status: str | None = None, run_id: str | None = None, limit: int = 200
+    ) -> list[ProposalRow]:
+        with Session(self.engine) as session:
+            query = select(ProposalRow)
+            if status is not None:
+                query = query.where(ProposalRow.status == status)
+            if run_id is not None:
+                query = query.where(ProposalRow.run_id == run_id)
+            query = query.order_by(ProposalRow.created_at.desc()).limit(limit)  # type: ignore[attr-defined]
+            return list(session.exec(query).all())
+
+    def add_audit(self, row: AuditRow) -> AuditRow:
+        with Session(self.engine) as session:
+            session.add(row)
+            session.commit()
+            session.refresh(row)
+            return row
+
+    def list_audit(self, limit: int = 100, proposal_id: str | None = None) -> list[AuditRow]:
+        with Session(self.engine) as session:
+            query = select(AuditRow)
+            if proposal_id is not None:
+                query = query.where(AuditRow.proposal_id == proposal_id)
+            query = query.order_by(AuditRow.id.desc()).limit(limit)  # type: ignore[union-attr]
+            return list(session.exec(query).all())
