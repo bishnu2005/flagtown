@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 22:41 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 22:54 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -9,7 +9,7 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 22:41 IST
 | 2 | Citizens and menu | MUST | passed | Fri 27 Nov 23:59 IST | Fri 27 Nov 21:00 IST | [phase-2](docs/gates/phase-2.md) |
 | 3 | Simulation engine (offline) | MUST | passed | Sat 28 Nov 01:00 IST | Fri 27 Nov 21:25 IST | [phase-3](docs/gates/phase-3.md) |
 | 4 | Real citizens (LLM) | MUST | building | Sat 28 Nov 11:30 IST | — (gate PENDING: automated + live ✅, waiting for H1, H2) | [phase-4](docs/gates/phase-4.md) |
-| 5 | API, stats, world flags | MUST | building | Sat 28 Nov 14:00 IST | — (gate PENDING: automated + live ✅, waiting for H1) | [phase-5](docs/gates/phase-5.md) |
+| 5 | API, stats, world flags | MUST | passed | Sat 28 Nov 14:00 IST | Fri 27 Nov 22:53 IST | [phase-5](docs/gates/phase-5.md) |
 | 6 | Mayor agent | MUST | building | Sat 28 Nov 17:00 IST | — (gate PENDING: automated + live ✅, waiting for H1) | [phase-6](docs/gates/phase-6.md) |
 | 7 | Official Production run | MUST | todo | Sat 28 Nov 18:30 IST | — | — |
 | 8 | Calibration page + deploy docs | SHOULD | todo | Sat 28 Nov 21:00 IST | — | — |
@@ -35,6 +35,13 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 22:41 IST
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-27 22:53 IST — Phase 5 passed
+- Built: the full B13 REST contract, stats with the over-budget count, the world poller (only during runs) with `world.flags_changed` on the stream and in run.json, `GET /api/world`, `flagtown world show|watch`, `export-sample` + `samples/demo-run/`, generated `docs/API.md` (details in the 22:14 entry).
+- Gate: 364/364 automated · live: pass (a CLI banner flip in Development reached the run stream within 10 s of the toggle, then was reverted) · human: H1 ✓ (the user ran `flagtown world watch --env development` and toggled the banner in the dashboard: on at 22:50:57 IST, off at 22:51:22 IST, both `world.flags_changed` events printed)
+- Decisions: D-025
+- Problems / fixes: none new since the 22:14 entry.
+- Next: the remaining human checks (Phase 4 H1/H2, Phase 6 H1), then Phase 7, which needs typed Production approval.
+
 ### 2026-11-27 22:41 IST — Phase 6 in progress
 - Built: Mayor facts (local mirror + Wilson intervals + exact Beta posterior, quotes by fixed rules, verdict in code), memo (code template + LLM narrative `mayor_v1.md`, strict number check, 2 regenerations then template), proposals (toggle_flag, create_followup_flag, set_winner_value; exact argv commands), approval state machine (typed environment for Production, experiment_ended for set_winner_value), executor (CLI first, verified Admin API fallback for toggles, dry-run, an audit row per attempt + a closing executed/failed row), `flagtown mayor brief|memo|list|approve|reject|execute`, `flagtown results record|fetch`, `flagtown import-sample`, Mayor + audit API (plus `POST …/execute`).
 - Gate: 421/421 automated · live: pass (Mayor toggle via CLI read back by the SDK in 5.5 s, audit `executed`; Admin API fallback read back in 5.4 s; banner reverted) · human: H1 ⏳ (docs/gates/phase-6-memo.md). Batched now (D-021).

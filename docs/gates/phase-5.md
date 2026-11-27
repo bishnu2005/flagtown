@@ -1,25 +1,25 @@
 # Gate 5 — API, stats, world flags
 
 ```text
-🚦 GATE 5 — API, stats, world flags: PENDING
-Time: 2026-11-27 22:13 IST · Commit: 49c1bc0 (+ uncommitted changes)
+🚦 GATE 5 — API, stats, world flags: PASS
+Time: 2026-11-27 22:53 IST · Commit: e189c82
 Lint/format: ✅
 Offline tests (phases 0–5): 364/364 ✅
 Live checks: ✅ pytest -m live tests/phase5 (1/1)
 Secret scan: ✅
-Human checks: H1 I did the toggle and saw the event ⏳ waiting
-Verdict: PENDING → every automated and live check passes; waiting for human checks H1 (reply `confirm H1`)
+Human checks: H1 I did the toggle and saw the event ✅ confirmed
+Verdict: PASS → waiting for "proceed"
 ```
 
 ## Checks
 
 | Group | Check | Result | Time | Detail |
 |---|---|---|---|---|
-| lint | `ruff check` | ✅ | 0.0 s | exit 0 |
+| lint | `ruff check` | ✅ | 0.1 s | exit 0 |
 | lint | `ruff format --check` | ✅ | 0.0 s | exit 0 |
-| secrets | `secret scan (tree + history)` | ✅ | 0.2 s | ✅ secret scan: clean (tree: 162 files · history: 6 commits) |
-| offline | `offline tests (phases 0–5)` | ✅ | 31.4 s | 364/364 |
-| live | `pytest -m live tests/phase5` | ✅ | 13.7 s | 1/1 |
+| secrets | `secret scan (tree + history)` | ✅ | 0.2 s | ✅ secret scan: clean (tree: 183 files · history: 9 commits) |
+| offline | `offline tests (phases 0–5)` | ✅ | 31.2 s | 364/364 |
+| live | `pytest -m live tests/phase5` | ✅ | 26.5 s | 1/1 |
 
 ## Offline tests (364)
 
@@ -394,6 +394,6 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 
 ## Run info
 
-- Command: `uv run python scripts/gate.py --phase 5`
+- Command: `uv run python scripts/gate.py --phase 5 --confirm H1`
 - Python 3.12.16 on Darwin arm64
 - Written by scripts/gate.py; the gate never edits tests or sources.
