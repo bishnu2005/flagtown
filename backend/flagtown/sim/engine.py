@@ -5,15 +5,17 @@
             → if add_to_cart: track_event(add_to_cart, value = server-side cart value) → left
 
 Failures never become decisions. They're recorded as `citizen.error` with the stage
-(assign / decide / validate / track) and counted per variant. A citizen Flagsmith doesn't
-enrol is `citizen.excluded`, with the SDK's reason.
+(assign / decide / validate / over_budget / track) and counted per variant. `over_budget`
+means the cart still cost more than the citizen's budget after the one neutral repair, or for
+any decider, a cart over budget at all (D-028). A citizen Flagsmith doesn't enrol is
+`citizen.excluded`, with the SDK's reason.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from flagtown.agents.citizen_schema import Decider, DecisionError
+from flagtown.agents.citizen_schema import Decider, DecisionError, OverBudgetError
 from flagtown.agents.llm import BudgetExhausted
 from flagtown.core.clock import iso_now
 from flagtown.core.events import RunChannel
@@ -104,6 +106,9 @@ async def visit(ctx: RunContext, persona: Persona) -> Outcome:
             result = await ctx.decider.decide(persona, page, identifier=identifier)
         except BudgetExhausted as exc:  # not the citizen's failure: the run pauses and retries them
             return fail("budget", exc)
+        except OverBudgetError as exc:  # still over budget after the one neutral repair
+            outcome.repairs = getattr(exc, "repairs", None)
+            return fail("over_budget", exc)
         except DecisionError as exc:
             return fail("decide", exc)
         except Exception as exc:  # anything unexpected is still an error, never a decision
@@ -115,9 +120,15 @@ async def visit(ctx: RunContext, persona: Persona) -> Outcome:
             if choice.decision == "add_to_cart"
             else []
         )
+        outcome.repairs = result.repairs
         if choice.decision == "add_to_cart" and not items:
             return fail("validate", DecisionError("add_to_cart with no valid catalog items"))
         value = ctx.scenario.cart_value(items)
+        budget = persona.traits.budget_inr
+        if choice.decision == "add_to_cart" and value > budget:  # never a decision (D-028)
+            return fail(
+                "over_budget", OverBudgetError(f"cart ₹{value} is over the ₹{budget} budget")
+            )
         channel.emit("citizen.thinking", {"glance_thought": choice.glance_thought}, cid)
         decided = {
             "decision": choice.decision,

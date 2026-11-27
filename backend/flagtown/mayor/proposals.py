@@ -6,9 +6,11 @@ what runs. Credentials travel in environment variables and never appear in a com
 
 Kinds:
 - `toggle_flag`: the festival banner in Development (B8 keeps that flag Development-only).
-- `create_followup_flag`: a new multivariate flag. It has 2–3 variants named after the top
-  reasons citizens gave for leaving, every variant at weight 0, and the flag off by default. It
-  never starts an experiment.
+- `create_followup_flag`: the multivariate flag `stall_menu_layout_v2`. Each of its 2–3
+  variants answers one of the top reasons citizens gave for leaving. Every variant is at
+  weight 0, the flag is off by default, and it never starts an experiment. Flagsmith features
+  are project-wide, so it's labelled "project (all environments, created off)", is medium
+  risk, and needs "production" typed to approve (D-029).
 - `set_winner_value`: Production only, and only when Flagsmith's official result names a
   winner. It sets the winner's weight (100 or 0) once the experiment has ended (MT-14), because
   the flag is locked while the experiment runs.
@@ -50,6 +52,17 @@ FOLLOWUP_IDEAS: dict[str, tuple[str, str]] = {
     "not_hungry": ("drinks_first", "drinks listed before snacks"),
     "felt_pushy": ("soft_highlight", "the combo kept in the list without the hero banner"),
 }
+
+
+FOLLOWUP_FLAG = "stall_menu_layout_v2"
+PROJECT_WIDE = "project (all environments, created off)"
+PROJECT_WIDE_KINDS = frozenset({"create_followup_flag"})  # Flagsmith features exist everywhere
+
+
+def needs_production_confirmation(kind: str, environment: str) -> bool:
+    """Production changes, and project-wide ones (which reach Production too), need
+    "production" typed to approve them (A5, B15.4)."""
+    return environment == "production" or kind in PROJECT_WIDE_KINDS
 
 
 class ProposalConflict(FlagTownError):
@@ -189,8 +202,8 @@ def _followup(facts: dict[str, Any], project_id: Any) -> ProposalDraft | None:
     ranked = [(tag, n) for tag, n in counts.most_common() if tag in FOLLOWUP_IDEAS][:3]
     if len(ranked) < 2:
         return None  # B15: 2–3 variants, so too few leave reasons means no proposal
-    name = f"stall_followup_{ranked[0][0]}"
-    reasons = ", ".join(f"{tag} ({n})" for tag, n in ranked)
+    name = FOLLOWUP_FLAG
+    keys = [FOLLOWUP_IDEAS[tag][0] for tag, _ in ranked]
     commands = [
         Command(
             _cli(
@@ -200,14 +213,15 @@ def _followup(facts: dict[str, Any], project_id: Any) -> ProposalDraft | None:
                 "--value",
                 "current_menu",
                 "--description",
-                f"Follow-up to {facts['experiment']['name']}: ideas from the top leave reasons "
-                f"({', '.join(tag for tag, _ in ranked)}). Off by default; no experiment is started.",
+                f"Follow-up to {facts['experiment']['name']}. Each variant answers a top reason "
+                "citizens gave for leaving: "
+                + ", ".join(f"{key} for {tag}" for key, (tag, _) in zip(keys, ranked, strict=True))
+                + ". Off everywhere, every variant at weight 0, no experiment started.",
                 project_id=project_id,
             )
         )
     ]
-    for tag, _ in ranked:
-        key, _idea = FOLLOWUP_IDEAS[tag]
+    for key in keys:
         commands.append(
             Command(
                 _cli(
@@ -225,17 +239,22 @@ def _followup(facts: dict[str, Any], project_id: Any) -> ProposalDraft | None:
                 )
             )
         )
-    ideas = "; ".join(f"{FOLLOWUP_IDEAS[tag][0]}: {FOLLOWUP_IDEAS[tag][1]}" for tag, _ in ranked)
+    links = " ".join(
+        f"{FOLLOWUP_IDEAS[tag][0]} answers {tag} ({n} citizens left giving it): "
+        f"{FOLLOWUP_IDEAS[tag][1]}."
+        for tag, n in ranked
+    )
     return ProposalDraft(
         kind="create_followup_flag",
-        title=f"Create the follow-up flag {name} (off, no experiment)",
+        title=f"Create the follow-up flag {name} (project-wide, off, no experiment)",
         rationale=(
-            f"The most common reasons citizens left were {reasons}. Each one becomes a variant "
-            f"to test next: {ideas}. Every variant starts at weight 0 and the flag starts off, "
-            "so nobody sees any of them until someone sets up a new experiment."
+            f"{links} Flagsmith features are project-wide, so {name} will exist in every "
+            "environment, Production included, switched off there too. That's why approving it "
+            'needs "production" typed. Every variant starts at weight 0 and the flag starts '
+            "off, so nobody sees any of them until someone sets up a new experiment."
         ),
-        environment="development",
-        risk="low",
+        environment=PROJECT_WIDE,
+        risk="medium",
         reversible=True,
         commands=commands,
     )

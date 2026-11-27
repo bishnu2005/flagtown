@@ -49,7 +49,9 @@ def test_a_run_whose_estimate_exceeds_the_daily_budget_is_refused(settings_facto
 @respx.mock
 def test_running_out_mid_run_pauses_and_resume_finishes_every_citizen(settings_factory) -> None:
     settings = settings_factory(LLM_DAILY_TOKEN_BUDGET="9000")  # 6 citizens fit the estimate…
-    respx.post(f"{LLM_URL}/chat/completions").mock(return_value=completion(GOOD, total=2000))
+    # a ₹15 cutting chai: c0001–c0006 can all afford it, so no budget repair is involved (D-028)
+    affordable = dict(GOOD, items=["cutting_chai"])
+    respx.post(f"{LLM_URL}/chat/completions").mock(return_value=completion(affordable, total=2000))
     manager = manager_for(settings)
 
     async def first():

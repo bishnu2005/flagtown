@@ -39,7 +39,7 @@ def test_runtime_and_secret_files_are_git_ignored(path: str) -> None:
     "path",
     [
         ".env.example",
-        "data/personas.v1.json",
+        "data/personas.v2.json",
         "samples/demo-run/events.jsonl",
         "docs/gates/phase-0.md",
     ],

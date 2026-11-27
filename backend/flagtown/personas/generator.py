@@ -1,4 +1,4 @@
-"""Deterministic generator for the 400 citizens (B9), written to data/personas.v1.json.
+"""Deterministic generator for the 400 citizens (B9), written to data/personas.v2.json.
 
 How it stays honest and reproducible:
 - **Exact quotas** for the categorical traits: shuffle a list holding exactly `share × 400`
@@ -8,6 +8,9 @@ How it stays honest and reproducible:
   follows budget; network follows device.
 - **Names from their own random stream** (`seed:names`), so a name is independent of every
   other trait.
+- **Persona v2 adds `visit_intent`** (just_browsing 35% / maybe 40% / ready_to_buy 25%), drawn
+  from its own stream (`seed:intent`). Every v1 trait is therefore unchanged: v2 is v1 plus
+  intent, and intent is independent of everything else (D-028).
 - Seeding uses `random.Random(str)`, which hashes the seed with SHA-512 and doesn't depend on
   PYTHONHASHSEED, so the same seed gives the same file in any process.
 """
@@ -23,8 +26,8 @@ from flagtown.personas.names import FIRST_NAMES, SURNAMES
 from flagtown.personas.schema import Persona, Traits
 
 POPULATION = 400
-PERSONA_VERSION = "v1"
-DEFAULT_PATH = Path(__file__).resolve().parents[3] / "data" / "personas.v1.json"
+PERSONA_VERSION = "v2"
+DEFAULT_PATH = Path(__file__).resolve().parents[3] / "data" / "personas.v2.json"
 GRID = (32, 20)
 PLAZA = ((13, 18), (7, 12))  # x range, y range (inclusive)
 
@@ -49,6 +52,8 @@ TARGETS: dict[str, dict[str, float]] = {
     "decision_style": {"impulsive": 0.35, "deliberate": 0.40, "indecisive": 0.25},
     "hunger_level": {"1": 0.15, "2": 0.20, "3": 0.30, "4": 0.20, "5": 0.15},
 }
+VISIT_INTENT: dict[str, float] = {"just_browsing": 0.35, "maybe": 0.40, "ready_to_buy": 0.25}
+ALL_TARGETS: dict[str, dict[str, float]] = {**TARGETS, "visit_intent": VISIT_INTENT}
 BUDGET_BANDS = (("low", 0.40, (10, 40)), ("mid", 0.35, (41, 80)), ("high", 0.25, (81, 150)))
 AGE_RANGES = {
     "student": (16, 24),
@@ -111,6 +116,7 @@ def generate(seed: int = 42, n: int = POPULATION) -> list[Persona]:
     rng = random.Random(f"{seed}:traits")
     names = random.Random(f"{seed}:names")
     tiles_rng = random.Random(f"{seed}:tiles")
+    intents = quota(random.Random(f"{seed}:intent"), VISIT_INTENT, n)  # own stream (v2)
 
     columns = {trait: quota(rng, shares, n) for trait, shares in TARGETS.items()}
     occupations = columns["occupation"]
@@ -155,6 +161,7 @@ def generate(seed: int = 42, n: int = POPULATION) -> list[Persona]:
             preferred_language=columns["preferred_language"][i],
             diet=columns["diet"][i],
             tea_preference=columns["tea_preference"][i],
+            visit_intent=intents[i],
             population="synthetic",
             persona_version=PERSONA_VERSION,
         )

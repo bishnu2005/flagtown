@@ -83,8 +83,9 @@ def test_brief_of_a_mock_run_uses_the_template_and_passes_the_number_check(clien
 
 
 NARRATIVE = {
-    "verdict": "There is no official Flagsmith result yet, so this run is directional only.",
+    "verdict": "combo_first converted more often in this small run, but with no official Flagsmith result yet it is directional only.",
     "why": "Citizens who left mostly said the menu was over their budget.",
+    "surprise": "Some citizens believed the combo was cheaper than its parts.",
     "caveats": "These are synthetic citizens, not people.",
     "next_steps": "The proposed actions wait for a human to approve them.",
 }

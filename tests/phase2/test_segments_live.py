@@ -1,7 +1,7 @@
 """Gate 2 · LIVE: our segment mirror matches Flagsmith's own engine for 9 identities (Development).
 
 Membership comes from Flagsmith's engine over the Development environment document (D-014).
-Six hand-made boundary cases and three real citizens from data/personas.v1.json.
+Six hand-made boundary cases and three real citizens from data/personas.v2.json.
 No exposures or events are recorded.
 """
 

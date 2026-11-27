@@ -2,8 +2,9 @@
 
 Approval rules (B15.4):
 - Only a `pending` proposal can be approved or rejected.
-- **Production** needs the environment name typed exactly: `confirm_environment = "production"`.
-  For any other environment, a typed name has to match if one is given.
+- **Production**, and project-wide changes that reach it (create_followup_flag), need the
+  environment name typed exactly: `confirm_environment = "production"` (D-029). For any other
+  environment, a typed name has to match if one is given.
 - **set_winner_value** also needs `experiment_ended: true`, because the flag stays locked
   while its experiment runs (B8).
 A refused approval, like every execution attempt, still writes an audit row.
@@ -36,6 +37,7 @@ from flagtown.mayor.proposals import (
     ProposalNotFound,
     build_proposals,
     check_transition,
+    needs_production_confirmation,
 )
 from flagtown.store.models import AuditRow, MemoRow, ProposalRow
 from flagtown.store.repo import Repo
@@ -284,14 +286,20 @@ class MayorService:
                 ProposalConflict(f"{proposal_id} is {row.status}; only pending can be approved.")
             )
         typed = confirm_environment.strip() if confirm_environment is not None else None
-        if row.environment == "production" and typed != "production":
-            refuse(
-                ConfirmationRequired(
-                    "This changes Production. Type the environment name exactly "
-                    '(confirm_environment: "production") to approve it.'
+        if needs_production_confirmation(row.kind, row.environment):
+            if typed != "production":
+                where = (
+                    "This changes Production."
+                    if row.environment == "production"
+                    else "Flagsmith features are project-wide, so this also reaches Production."
                 )
-            )
-        if typed is not None and typed != row.environment:
+                refuse(
+                    ConfirmationRequired(
+                        f"{where} Type the environment name exactly "
+                        '(confirm_environment: "production") to approve it.'
+                    )
+                )
+        elif typed is not None and typed != row.environment:
             refuse(
                 ConfirmationRequired(
                     f"You typed {typed!r}, but this proposal is for {row.environment}."

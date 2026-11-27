@@ -36,6 +36,7 @@ class Traits(BaseModel):
     preferred_language: Literal["en", "hi"]
     diet: Literal["veg", "eggetarian", "non_veg"]
     tea_preference: Literal["loves_chai", "neutral", "prefers_coffee"]
+    visit_intent: Literal["just_browsing", "maybe", "ready_to_buy"]  # persona v2
     population: Literal["synthetic", "human"]
     persona_version: str
 

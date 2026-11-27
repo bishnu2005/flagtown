@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 22:54 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:40 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -8,7 +8,7 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 22:54 IST
 | 1 | Flagsmith connection | MUST | passed | Fri 27 Nov 22:00 IST | Fri 27 Nov 20:55 IST | [phase-1](docs/gates/phase-1.md) |
 | 2 | Citizens and menu | MUST | passed | Fri 27 Nov 23:59 IST | Fri 27 Nov 21:00 IST | [phase-2](docs/gates/phase-2.md) |
 | 3 | Simulation engine (offline) | MUST | passed | Sat 28 Nov 01:00 IST | Fri 27 Nov 21:25 IST | [phase-3](docs/gates/phase-3.md) |
-| 4 | Real citizens (LLM) | MUST | building | Sat 28 Nov 11:30 IST | — (gate PENDING: automated + live ✅, waiting for H1, H2) | [phase-4](docs/gates/phase-4.md) |
+| 4 | Real citizens (LLM) | MUST | building | Sat 28 Nov 11:30 IST | — (gate PENDING: automated + live ✅, H2 ✓, waiting for H1) | [phase-4](docs/gates/phase-4.md) |
 | 5 | API, stats, world flags | MUST | passed | Sat 28 Nov 14:00 IST | Fri 27 Nov 22:53 IST | [phase-5](docs/gates/phase-5.md) |
 | 6 | Mayor agent | MUST | building | Sat 28 Nov 17:00 IST | — (gate PENDING: automated + live ✅, waiting for H1) | [phase-6](docs/gates/phase-6.md) |
 | 7 | Official Production run | MUST | todo | Sat 28 Nov 18:30 IST | — | — |
@@ -30,11 +30,25 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 22:54 IST
 | MT-10 | Create + launch experiment `Combo-first menu` | in progress | Development running (id 1447); Production Phase 7, Calibration Phase 8 |
 | MT-11 | LLM API key (Groq or OpenRouter) → `.env` | done | Groq; model qwen/qwen3.8-27b (D-019). Failover keys `LLM_API_KEY_2`/`_3` are supported (D-017); only one key is set so far |
 | MT-12 | Install + authenticate the Flagsmith CLI | done | CLI v2.0.0, authenticated with the admin key |
-| MT-13 | Screenshots of Flagsmith panels → `docs/screenshots/` | in progress | docs/screenshots/phase1-dev-exposures.webp |
+| MT-13 | Screenshots of Flagsmith panels → `docs/screenshots/` | in progress | phase1-dev-exposures.webp, phase4-dev-experiment-overview.webp, phase4-dev-experiment-results.webp |
 | MT-14 | End the Production experiment once the result settles | todo | Phase 9 |
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-28 02:40 IST — Phases 4 and 6 in progress (realism and Mayor fixes from review)
+- Built:
+  - **Phase 4 realism (D-028):** persona v2 adds `visit_intent` (140/160/100, own random stream, so v1 traits are unchanged). The persona card is plain language and the prompt is now citizen-v2. A cart over budget gets one neutral repair, and if it's still over it becomes an `over_budget` error (counted per variant, stored per decision; older DBs migrated). Confidence is left out of stats and the memo. A variant-blind realism report is in run.json, `flagtown run` (pooled table for live Development runs) and `flagtown decisions`.
+  - **Phase 6 fixes (D-029):** the follow-up flag is `stall_menu_layout_v2` (project-wide, medium risk, "production" typed, each variant tied to a leave reason). Quotes exclude over-budget and self-contradicting decisions and label false price claims, with a "believed the combo was cheaper" count. Cells with n < 10 read "too few". The verdict is one sentence with direction and uncertainty. The prompt is mayor-v2 (contrast and surprise) with overclaim and direction guards. Intervals are Beta(1,1) credible intervals. `results fetch` has a live test. CLI syntax is verified with `--help`.
+  - **Sample regenerated:** samples/demo-run is the 40-citizen live tuning run `run_20261127-1738_dev_txbl`.
+- Gate: gates 0–3 rerun and passed (earlier human confirmations carried over: repo pushed, Phase 1 exposures, websocat) · gate 5 rerun: PASS (399/399, live banner flip) · gate 4: 358/358 + live 20-citizen run ✅, H2 ✓ (your dashboard screenshots), H1 ⏳ · gate 6: 480/480 + live 4/4 ✅, H1 ⏳
+- Decisions: D-028, D-029
+- Problems / fixes:
+  - Two older Phase 4 tests mocked carts some citizens can't afford; their replies are now affordable (assertions unchanged).
+  - The first mayor-v2 memos overclaimed ("strongly favors") or gave no direction, so guards now reject both.
+  - zsh doesn't word-split loop variables, so the gate loop was rerun as explicit commands.
+- Tuning runs are variant-blind: no per-menu results are reported until pre-registration.
+- Next: you read the 10 decisions (Phase 4 H1) and the regenerated memo (Phase 6 H1). Then pre-registration and Phase 7, which needs typed Production approval.
+
 ### 2026-11-27 22:53 IST — Phase 5 passed
 - Built: the full B13 REST contract, stats with the over-budget count, the world poller (only during runs) with `world.flags_changed` on the stream and in run.json, `GET /api/world`, `flagtown world show|watch`, `export-sample` + `samples/demo-run/`, generated `docs/API.md` (details in the 22:14 entry).
 - Gate: 364/364 automated · live: pass (a CLI banner flip in Development reached the run stream within 10 s of the toggle, then was reverted) · human: H1 ✓ (the user ran `flagtown world watch --env development` and toggled the banner in the dashboard: on at 22:50:57 IST, off at 22:51:22 IST, both `world.flags_changed` events printed)

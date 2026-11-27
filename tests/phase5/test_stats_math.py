@@ -53,7 +53,11 @@ def test_stats_match_hand_computed_fixture() -> None:
         ],
     }
     assert stats["guardrail"] == {"felt_pushy_rate": {A: 0.0, C: 0.5}}
-    assert stats["quality"] == {"over_budget_carts": {A: 1, C: 1}}
+    assert stats["quality"] == {
+        "over_budget_carts": {A: 1, C: 1},
+        "budget_repairs": {A: 0, C: 0},  # the fixture has no repairs (D-028)
+        "over_budget_errors": {A: 0, C: 0},  # c0004 and c0010 are "decide" errors
+    }
 
 
 def test_segment_filter_matches_hand_computed() -> None:
@@ -79,15 +83,41 @@ def test_segment_filter_matches_hand_computed() -> None:
         C: [{"tag": "easy_choice", "count": 1}, {"tag": "felt_pushy", "count": 1}],
     }
     assert stats["guardrail"] == {"felt_pushy_rate": {A: 0.0, C: 1.0}}
-    assert stats["quality"] == {"over_budget_carts": {A: 0, C: 1}}
+    assert stats["quality"] == {
+        "over_budget_carts": {A: 0, C: 1},
+        "budget_repairs": {A: 0, C: 0},
+        "over_budget_errors": {A: 0, C: 0},
+    }
 
 
 def test_empty_run_has_no_rates() -> None:
     stats = compute_stats([], budgets={})
     assert stats["variants"] == {A: block(0, 0, None, None, 0), C: block(0, 0, None, None, 0)}
     assert stats["guardrail"] == {"felt_pushy_rate": {A: None, C: None}}
-    assert stats["quality"] == {"over_budget_carts": {A: 0, C: 0}}
+    assert stats["quality"] == {
+        "over_budget_carts": {A: 0, C: 0},
+        "budget_repairs": {A: 0, C: 0},
+        "over_budget_errors": {A: 0, C: 0},
+    }
 
 
 def test_without_budgets_the_quality_count_is_unknown() -> None:
-    assert compute_stats(FIXTURE)["quality"] == {"over_budget_carts": {A: None, C: None}}
+    assert compute_stats(FIXTURE)["quality"] == {
+        "over_budget_carts": {A: None, C: None},
+        "budget_repairs": {A: 0, C: 0},
+        "over_budget_errors": {A: 0, C: 0},
+    }
+
+
+def test_repairs_and_over_budget_errors_are_counted_per_variant() -> None:
+    """D-028, by hand: one combo_first citizen repaired then decided, one still over budget."""
+    import dataclasses
+
+    repaired = dataclasses.replace(FIXTURE[4], repairs={"json": 0, "items": 0, "budget": 1})
+    errored = dataclasses.replace(
+        FIXTURE[9], error_stage="over_budget", repairs={"json": 0, "items": 0, "budget": 1}
+    )
+    rows = [*FIXTURE[:4], repaired, *FIXTURE[5:9], errored]
+    quality = compute_stats(rows, budgets=BUDGETS)["quality"]
+    assert quality["budget_repairs"] == {A: 0, C: 2}  # c0005 and c0010 both got the repair
+    assert quality["over_budget_errors"] == {A: 0, C: 1}  # only c0010 stayed over

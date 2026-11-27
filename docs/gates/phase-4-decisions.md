@@ -1,68 +1,63 @@
 # Phase 4 · 10 live decisions for the human check (H1)
 
-Run `run_20261127-1615_dev_6tlh` · model `qwen/qwen3.8-27b` · prompt `citizen-v1` (sha256 `a05394e17e49…`, render `9e1f9b81fbc1…`)
+Run `run_20261127-1736_dev_3w3t` · model `qwen/qwen3.8-27b` · prompt `citizen-v2` (sha256 `6318c5796640…`, render `ebad06b51d5a…`) · personas `v2`
 
-All 20 citizens: 20 decided, 0 errors, 15 add_to_cart (= 15 `track_event` calls). a_la_carte: 7/11 added · combo_first: 8/9 added · carts over the citizen's budget: 1 of 15.
+Variant-blind (D-028): this is a tuning run, so no menu or per-menu result is shown. The point is whether each citizen reads as in character and sensible.
 
-These are 20 citizens: too few to compare the menus. The point here is whether each decision reads as in character and sensible.
+**Realism, variant-blind realism report (pooled across both menus):** add_to_cart rate 55% · 20 decided · 0 errors · 0 excluded
+- Leave reasons: not_hungry (7), over_budget (5), slow_page (3), wants_coffee (2), no_time (2), fits_budget (2), language_friendly (1)
+- Contradictions with the citizen's own traits: 0 (hunger 0, budget 0)
+- Over budget: 0 repaired once, 0 still over (errors, never decisions)
+- Thoughts claiming the combo saves money (it doesn't): 1
 
-## c0001 · Rutuja Parikh · 36, software_engineer, ₹81, 4g, en, prefers_coffee, hunger 5/5, medium time pressure
-- Saw: **combo_first** (en)
-- Glance: “Finally, some coffee. I'm starving and this fits my budget.”
-- Decision: **add_to_cart** ['filter_coffee', 'vada_pav'] → ₹40
-- Why: “Coffee and a vada pav. Fills me up, fits budget, and I prefer coffee.” · tags ['wants_coffee', 'fits_budget', 'easy_choice'] · confidence 0.95
+### c0001 · Rutuja Parikh · 36, software engineer, ₹81, hungry (5/5), medium time pressure, just browsing, prefers coffee, 4g, en
+- Glance: “Finally, filter coffee. I'm hungry but short on cash.”
+- Decision: **add_to_cart** ['filter_coffee', 'samosa'] → ₹35
+- Why: “Coffee and samosa is cheap enough and satisfies my hunger and preference.” · tags ['fits_budget', 'wants_coffee', 'easy_choice']
 
-## c0006 · Bhavana Marak · 35, delivery_rider, ₹15, 4g, en, prefers_coffee, hunger 2/5, high time pressure
-- Saw: **a_la_carte** (en)
-- Glance: “Only chai and samosa under fifteen, but I want coffee.”
+### c0002 · Salman Mahapatra · 70, retiree, ₹62, not really hungry (2/5), low time pressure, just browsing, loves chai, 4g, en
+- Glance: “Just looking around, not really hungry or in a rush.”
 - Decision: **leave** [] → ₹0
-- Why: “Coffee is twenty rupees, over budget. Too hungry to eat just samosa.” · tags ['over_budget', 'wants_coffee', 'no_time'] · confidence 0.95
+- Why: “I have no intention of buying, just satisfying my curiosity about the menu.” · tags ['not_hungry', 'language_friendly']
 
-## c0002 · Salman Mahapatra · 70, retiree, ₹62, 4g, en, loves_chai, hunger 2/5, low time pressure
-- Saw: **a_la_carte** (en)
-- Glance: “Chai and samosa combo looks perfect for my budget.”
+### c0003 · Zainab Mukherjee · 29, delivery rider, ₹66, not really hungry (2/5), low time pressure, ready to buy, neutral, wifi, en
+- Glance: “₹66 is enough, but I don't really want to spend it all.”
 - Decision: **add_to_cart** ['combo_chai_samosa'] → ₹30
-- Why: “I love that combo, it saves money and gives me my favorite snack.” · tags ['good_value', 'fits_budget', 'liked_item'] · confidence 0.95
+- Why: “The combo is only thirty rupees, saving my money while satisfying the small craving.” · tags ['fits_budget', 'easy_choice', 'not_hungry']
+- ⚠️ claims the combo saves money
 
-## c0003 · Zainab Mukherjee · 29, delivery_rider, ₹66, wifi, en, neutral, hunger 2/5, low time pressure
-- Saw: **combo_first** (en)
-- Glance: “Okay, chai and snacks. Let me check the prices carefully.”
-- Decision: **add_to_cart** ['combo_chai_samosa'] → ₹30
-- Why: “The combo is only 30 rupees, fits my budget, and saves me time.” · tags ['fits_budget', 'easy_choice', 'good_value'] · confidence 0.9
+### c0004 · Aftab Wadia · 44, shopkeeper, ₹41, hungry (5/5), low time pressure, just browsing, prefers coffee, 4g, en
+- Glance: “Coffee? Finally, a chai stall that actually sells what I want.”
+- Decision: **add_to_cart** ['filter_coffee', 'samosa'] → ₹35
+- Why: “Coffee and samosa for thirty-five rupees. Cheap, filling, and I'm not in a rush.” · tags ['wants_coffee', 'fits_budget', 'good_value']
 
-## c0004 · Aftab Wadia · 44, shopkeeper, ₹41, 4g, en, prefers_coffee, hunger 5/5, low time pressure
-- Saw: **combo_first** (en)
-- Glance: “Filter coffee and vada pav, exactly what I need.”
-- Decision: **add_to_cart** ['filter_coffee', 'vada_pav'] → ₹40
-- Why: “Coffee beats chai, and vada pav fills me up for ₹40.” · tags ['wants_coffee', 'fits_budget', 'easy_choice'] · confidence 0.95
-
-## c0005 · Pema Das · 16, student, ₹17, 4g, en, loves_chai, hunger 5/5, low time pressure
-- Saw: **a_la_carte** (en)
-- Glance: “Samosa and chai fit my budget perfectly, I am very hungry.”
-- Decision: **add_to_cart** ['cutting_chai', 'samosa'] → ₹30 ⚠️ over budget
-- Why: “I can afford exactly this combo and it satisfies my hunger immediately.” · tags ['fits_budget', 'easy_choice', 'liked_item'] · confidence 0.95
-
-## c0007 · Charan Kohli · 29, nurse, ₹52, 4g, hi, loves_chai, hunger 3/5, high time pressure
-- Saw: **a_la_carte** (hi)
-- Glance: “Page loaded fast. Need quick veg chai and snack within budget.”
-- Decision: **add_to_cart** ['combo_chai_samosa'] → ₹30
-- Why: “Combo is best value, saves time and fits budget perfectly for my hunger.” · tags ['good_value', 'fits_budget', 'no_time'] · confidence 0.95
-
-## c0012 · Neha Shah · 24, student, ₹18, 4g, en, prefers_coffee, hunger 3/5, medium time pressure
-- Saw: **a_la_carte** (en)
-- Glance: “Ugh, coffee is twenty rupees. I only have eighteen left.”
+### c0005 · Pema Das · 16, student, ₹17, hungry (5/5), low time pressure, just browsing, loves chai, 4g, en
+- Glance: “Eh, everything is too expensive. I only have seventeen rupees.”
 - Decision: **leave** [] → ₹0
-- Why: “I can't afford my coffee and I don't want chai.” · tags ['over_budget', 'wants_coffee'] · confidence 0.95
+- Why: “I don't want to spend all my money on just chai.” · tags ['over_budget', 'not_hungry']
 
-## c0008 · Bidisha Kaur · 75, retiree, ₹10, 3g, en, neutral, hunger 1/5, low time pressure
-- Saw: **a_la_carte** (en)
-- Glance: “Six seconds to load? And everything costs more than my ten rupees.”
+### c0006 · Bhavana Marak · 35, delivery rider, ₹15, not really hungry (2/5), high time pressure, ready to buy, prefers coffee, 4g, en
+- Glance: “No coffee? Just chai. I'm in a rush, leaving.”
 - Decision: **leave** [] → ₹0
-- Why: “Cheapest item is fifteen rupees. I cannot spend more than ten, so I will close this.” · tags ['over_budget', 'slow_page', 'not_hungry'] · confidence 0.95
+- Why: “I prefer coffee and am too hurried to drink chai right now.” · tags ['wants_coffee', 'no_time', 'not_hungry']
 
-## c0013 · Jaya Shinde · 36, software_engineer, ₹85, 4g, en, neutral, hunger 2/5, medium time pressure
-- Saw: **combo_first** (en)
-- Glance: “Page loaded fast. Combo looks like a solid, cheap option for lunch.”
+### c0007 · Charan Kohli · 29, nurse, ₹52, could eat (3/5), high time pressure, ready to buy, loves chai, 4g, hi
+- Glance: “₹30 combo is perfect, fits my tight budget and hunger.”
 - Decision: **add_to_cart** ['combo_chai_samosa'] → ₹30
-- Why: “₹30 is well under my budget and fills me up. No need to overthink.” · tags ['fits_budget', 'good_value', 'easy_choice'] · confidence 0.95
+- Why: “Got the chai and samosa quickly without spending my whole ₹52.” · tags ['fits_budget', 'good_value', 'no_time']
+
+### c0008 · Bidisha Kaur · 75, retiree, ₹10, not really hungry (1/5), low time pressure, just browsing, neutral, 3g, en
+- Glance: “Everything is too expensive for my ten rupees.”
+- Decision: **leave** [] → ₹0
+- Why: “I am not hungry and cannot afford even the cheapest item.” · tags ['over_budget', 'not_hungry', 'slow_page']
+
+### c0009 · Uma Wadia · 23, student, ₹12, could eat (3/5), high time pressure, ready to buy, loves chai, 2g, en
+- Glance: “Ugh, slow load. Everything is way more than my twelve rupees.”
+- Decision: **leave** [] → ₹0
+- Why: “I can't even afford the cheapest chai, so I'll just skip it.” · tags ['over_budget', 'slow_page']
+
+### c0010 · Vinod Marak · 21, student, ₹23, could eat (3/5), medium time pressure, maybe, neutral, 4g, en
+- Glance: “₹23 in pocket. Chai and samosa for ₹30 is too much.”
+- Decision: **add_to_cart** ['cutting_chai'] → ₹15
+- Why: “Just cutting chai. It's cheap and I'm careful with my budget.” · tags ['fits_budget', 'easy_choice']
 

@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from flagtown.personas.generator import TARGETS, generate, write_personas
+from flagtown.personas.generator import ALL_TARGETS, generate, write_personas
 from flagtown.personas.names import FIRST_NAMES, SURNAMES
 from flagtown.personas.schema import Persona
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-COMMITTED = REPO_ROOT / "data" / "personas.v1.json"
+COMMITTED = REPO_ROOT / "data" / "personas.v2.json"
 PEOPLE = generate(seed=42)
 
 
@@ -71,15 +71,36 @@ def test_there_are_400_valid_citizens_with_unique_ids() -> None:
     for person in PEOPLE:
         Persona.model_validate(person.model_dump())
         assert person.traits.population == "synthetic"
-        assert person.traits.persona_version == "v1"
+        assert person.traits.persona_version == "v2"
 
 
 @pytest.mark.parametrize(
-    ("trait", "value"), [(t, v) for t, shares in TARGETS.items() for v in shares]
+    ("trait", "value"), [(t, v) for t, shares in ALL_TARGETS.items() for v in shares]
 )
 def test_trait_distributions_are_within_5_points_of_target(trait: str, value: str) -> None:
     share = sum(1 for p in PEOPLE if str(getattr(p.traits, trait)) == value) / len(PEOPLE)
-    assert abs(share - TARGETS[trait][value]) <= 0.05, (trait, value, share)
+    assert abs(share - ALL_TARGETS[trait][value]) <= 0.05, (trait, value, share)
+
+
+def test_visit_intent_has_the_v2_weights_and_is_independent_of_other_traits() -> None:
+    counts = {
+        v: sum(p.traits.visit_intent == v for p in PEOPLE) for v in ALL_TARGETS["visit_intent"]
+    }
+    assert counts == {"just_browsing": 140, "maybe": 160, "ready_to_buy": 100}  # 35/40/25 of 400
+    intents = list(ALL_TARGETS["visit_intent"])
+    for trait in ("occupation", "hunger_level", "time_pressure"):
+        values = sorted({str(getattr(p.traits, trait)) for p in PEOPLE})
+        table = [
+            [
+                sum(
+                    p.traits.visit_intent == i and str(getattr(p.traits, trait)) == v
+                    for p in PEOPLE
+                )
+                for i in intents
+            ]
+            for v in values
+        ]
+        assert chi_square_p(table) > 0.01, trait
 
 
 def test_hindi_is_about_30_and_coffee_about_15_percent() -> None:

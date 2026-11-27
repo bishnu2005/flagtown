@@ -322,3 +322,69 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
   6. Look up the CLI syntax for the follow-up flag and the toggle (≈ 2 min).
   These step times are FlagTown's own judgement, not a measurement of anyone.
 - **Consequence:** the README and the demo call it "≈ 45 min by hand (estimated) vs ~2 s". If the user times the manual steps once, the measured figure replaces this one.
+
+## D-028 Realism fixes before pre-registration: persona v2, citizen-v2, budget repair, blind tuning — 2026-11-27 23:15 IST
+- **Context:** The user reviewed the first live decisions and asked for variant-neutral realism fixes before anything is frozen. Examples were a citizen with ₹17 who added a ₹30 cart, and "too hungry" said at hunger 2/5.
+- **Decisions:**
+  1. **One neutral budget repair.** If the catalog-priced cart costs more than `budget_inr`, the citizen gets exactly one message: "That cart costs ₹X but you only have ₹Y. Decide again." plus the usual "Reply with ONLY the JSON object."
+     - The wording is the same for both variants. A test checks it's byte-identical.
+     - Still over budget afterwards means an `over_budget` error, which is never a decision and sends no event.
+     - The engine also turns any over-budget cart from any decider into that error.
+     - Repairs and these errors are counted per variant (`quality.budget_repairs`, `quality.over_budget_errors`) and stored per decision (`decisions.repairs_json`, added to older databases by `db.add_missing_columns`).
+     - This supersedes D-024 point 3 ("measured, never corrected"). `over_budget_carts` stays for older data.
+  2. **Plain-language persona card**, now `citizen-v2`, because the card is part of what citizens read and nothing is frozen yet:
+     - Hunger 1–2 is "You're not really hungry", 3 is "You could eat a little something", 4–5 is "You're hungry".
+     - The budget line is "You have ₹Y on you and don't like spending all of it."
+     - The prompt file moved to `citizen_v2.md`. Its sha256 and the render fingerprint both change. The system prompt and the schema are unchanged.
+  3. **Persona v2: `visit_intent`** (just_browsing / maybe / ready_to_buy, at exact quotas 140/160/100 = 35/40/25%).
+     - It's drawn from its own random stream (`seed:intent`), so every v1 trait is unchanged. That was checked on all 400 citizens, and v2 is exactly v1 plus intent.
+     - Intent is independent of occupation, hunger and time pressure (chi-square p > 0.01).
+     - The card describes it: "You're just browsing, with no plan to buy anything." / "You might buy something if it catches your eye." / "You came here meaning to buy something."
+     - The file is `data/personas.v2.json`, sha256 starting `035324f8a5bade99`, made by `git mv` from v1.
+  4. **Confidence is uninformative.** It's still stored and still in `citizen.decided`, but it's left out of the stats, the memo and its quote picking, and the decision printouts.
+  5. **Variant-blind realism report** (`sim/realism.py`), pooled across both menus. It's in `run.json` (`realism`), at the end of `flagtown run`, in `flagtown decisions <run_id>`, and in the Gate 4 evidence. It covers:
+     - the overall add_to_cart rate and the leave-reason mix;
+     - contradictions with the citizen's own traits: hunger claims at the wrong level, or a stated amount that's neither the budget nor what's left after the cart;
+     - over-budget repairs and errors;
+     - thoughts claiming the combo saves money.
+     The detectors are simple patterns, tested on real phrasings, so their counts are a lower bound.
+  6. **Tuning runs are variant-blind.**
+     - Live Development runs show a pooled table (`--blind`, the default for them).
+     - Decision printouts hide which menu each citizen saw.
+     - No per-variant result is reported while tuning.
+     - The API still serves per-variant stats for the town UI, which comes later.
+- **Tests adjusted, not loosened:** two older Phase 4 tests mocked a ₹30 cart for every citizen, which some of them can't afford. Their mocked replies now pick affordable carts, and every assertion stays the same. Phase 5's hand-computed `quality` block gained the two new counters, also worked out by hand.
+
+## D-029 Mayor fixes after review: project-wide follow-up, honest quotes, small samples, Bayesian intervals — 2026-11-28 02:17 IST
+- **Context:** The user's review of Phase 6 (H1 not confirmed) asked for these changes, made after the Phase 4 realism fixes (D-028) and with the committed sample regenerated: `samples/demo-run` is now `run_20261127-1738_dev_txbl`, 40 live citizens, persona v2, citizen-v2.
+- **Decisions:**
+  1. **`create_followup_flag` is project-wide.** Flagsmith features exist in every environment, Production included.
+     - Its environment is labelled **"project (all environments, created off)"**, its risk is **medium**, and approving it needs **"production" typed**, the same rule as Production proposals (`needs_production_confirmation`).
+     - The CLI warns that the flag will exist, switched off, in Production.
+  2. **The flag is `stall_menu_layout_v2`.**
+     - Each variant is named and explained by the leave reason it answers, e.g. "budget_pick answers over_budget (6 citizens left giving it): a cheap single item shown first".
+     - The flag's own description lists `<variant> for <reason>`.
+     - Variants start at weight 0, the flag starts off, and no experiment is started.
+  3. **Verified CLI syntax** (Flagsmith CLI v2.0.0, from `flagsmith <cmd> --help` on 2026-11-27; `tests/phase6/test_cli_syntax_live.py` re-checks every flag of every proposal command at each gate):
+     - `flagsmith feature create <name> --value <v> --description <text> --project <id>`. Also accepts `--enabled` and `--variants`. We don't pass `--enabled`, so the flag is created off.
+     - `flagsmith feature variant add <feature> --key <k> --value <v> --weight <float> --project <id>`. Also `--type`.
+     - `flagsmith flag update <feature> --enable|--disable --yes --environment <client key>`, and `--weight <key>=<pct>` for set_winner_value. Also `--value`, `--segment`, `-i/--identifier`, `--priority`, `--type`.
+     - **The Flagsmith CLI has no `--dry-run`** (none in any help text). FlagTown's own `flagtown mayor execute <id> --dry-run` shows the exact commands and changes nothing. Tests check that: the fake CLI is never called, and an audit row with `dry_run=true` is written.
+  4. **Quotes:**
+     - The picker never takes a decision whose cart is over the citizen's budget, or whose thoughts contradict the citizen's own traits (the D-028 detectors).
+     - It no longer uses confidence. The fallback order is citizen id.
+     - A quote claiming the combo saves money gets the label "⚠️ false price claim: the combo costs the same as its parts".
+     - The Guardrail section adds "N citizens believed the combo was cheaper; it costs the same as its parts" (with per-variant counts).
+  5. **Small samples:**
+     - Any memo cell with fewer than 10 citizens (`method.min_n`) shows "n=k, too few" instead of a rate. That covers the local mirror, segments, felt_pushy and the official table.
+     - The verdict is **one sentence with the direction and its uncertainty**. The template builds it from the facts, and an LLM verdict longer than one sentence is rejected and regenerated.
+  6. **Mayor prompt `mayor-v2`** (`mayor_v2.md`, moved from v1):
+     - The narrative now has `verdict` (one sentence), `why` (contrast the two menus), `surprise` (the single most surprising pattern), `caveats` and `next_steps`.
+     - Numbers still come only from the facts, and the number checks are unchanged.
+     - The template fallback's surprise is the reason tag whose share differs most between the menus.
+  7. **Intervals:** Wilson is replaced by **95% Beta(1,1) posterior credible intervals**, to match Flagsmith's Bayesian reporting.
+     - They use the regularised incomplete beta (Lentz continued fraction) plus bisection, without SciPy.
+     - Tests check them against closed forms (Beta(1,1), Beta(2,1), Beta(1,2)) and against Simpson integration.
+  8. **No overclaiming.** The first `mayor-v2` live memo said the local data "strongly favors" a menu while the credible intervals overlapped, and it called them "confidence intervals". Until Flagsmith calls a winner, the narrative is now rejected and regenerated if it uses certainty words ("strongly", "clearly", "significantly", "proves", "outperforms", "strong lead/evidence", …). "Confidence interval" is always rejected, since these are credible intervals. The prompt says so too, and the template never uses those words. Tests cover all of this.
+  9. **The verdict must name the direction.** The next live memo's verdict gave only the uncertainty ("no official winner yet, and the credible intervals overlap"). Now, unless the menus tied, a verdict that doesn't name the menu that converted more (or Flagsmith's winner) is rejected and regenerated (`direction_missing`). The prompt says so too.
+  10. **`flagtown results fetch` stays.** Its endpoint was verified against the Development experiment (D-026). The new live test fetches it and checks n/sum consistency and the experiment id. It matched the user's dashboard screenshot exactly (11/19 and 13/19, as of 2026-11-27 17:14 UTC).

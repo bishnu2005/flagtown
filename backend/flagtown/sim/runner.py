@@ -49,6 +49,7 @@ from flagtown.flags.world import WorldPoller, WorldState
 from flagtown.personas.generator import DEFAULT_PATH, load_personas
 from flagtown.personas.schema import Persona
 from flagtown.sim.engine import RunContext, visit
+from flagtown.sim.realism import realism_report
 from flagtown.sim.replay import find_recording
 from flagtown.sim.stats import Outcome, compute_stats
 from flagtown.stall.scenario import KULHAD_CORNER
@@ -562,6 +563,7 @@ class RunManager:
             "error": run.error,
             "world": {"initial": run.world_initial, "changes": run.world_changes},
             "totals": totals or {},
+            "realism": realism_report(run.outcomes, self.people),  # variant-blind (D-028)
         }
         path = Path(self.settings.runs_dir) / run.run_id / "run.json"
         path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

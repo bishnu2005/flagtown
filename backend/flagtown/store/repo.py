@@ -26,7 +26,9 @@ _JSON_FIELDS = {
     "items": "items_json",
     "reason_tags": "reason_tags_json",
     "usage": "usage_json",
+    "repairs": "repairs_json",
 }
+_NULLABLE = {"usage", "repairs"}  # stored as NULL when absent, not "[]"
 
 
 class Repo:
@@ -88,7 +90,9 @@ class Repo:
         for name, column in _JSON_FIELDS.items():
             value = values.pop(name)
             values[column] = (
-                None if value is None and name == "usage" else json.dumps(value, ensure_ascii=False)
+                None
+                if value is None and name in _NULLABLE
+                else json.dumps(value, ensure_ascii=False)
             )
         with Session(self.engine) as session:
             # one row per citizen per run: a resumed run replaces the earlier attempt
@@ -124,7 +128,7 @@ class Repo:
         values = row.model_dump(exclude={"id", "run_id"})
         for name, column in _JSON_FIELDS.items():
             raw = values.pop(column)
-            values[name] = json.loads(raw) if raw else ([] if name != "usage" else None)
+            values[name] = json.loads(raw) if raw else (None if name in _NULLABLE else [])
         return Outcome(**values)
 
     def outcome(self, run_id: str, citizen_id: str) -> Outcome | None:

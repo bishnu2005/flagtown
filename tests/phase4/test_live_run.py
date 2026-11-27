@@ -17,6 +17,7 @@ from flagtown.agents.citizen import CitizenDecision
 from flagtown.config import load_settings
 from flagtown.flags.gateway import GatewayRegistry
 from flagtown.flags.sdk_gateway import SdkGateway
+from flagtown.sim.realism import decisions_markdown, realism_markdown, realism_report
 from flagtown.sim.runner import RunManager
 from flagtown.store.db import make_engine
 from flagtown.store.repo import Repo
@@ -112,42 +113,20 @@ def test_20_citizen_live_development_run(caplog: pytest.LogCaptureFixture) -> No
     ]
     assert not problems, problems
 
-    people = {p.citizen_id: p for p in manager.people}
-    over_budget = [  # measured, never corrected (D-024)
-        o for o in conversions if (o.cart_value_inr or 0) > people[o.citizen_id].traits.budget_inr
-    ]
-    by_variant = {
-        v: [o for o in decided if o.variant == v] for v in sorted({o.variant for o in decided})
-    }
+    report = realism_report(outcomes, manager.people)
+    assert "a_la_carte" not in str(report) and "combo_first" not in str(report)
     lines = [
         "# Phase 4 · 10 live decisions for the human check (H1)",
         "",
         f"Run `{run.run_id}` · model `{run.decider.model}` · prompt `{run.decider.prompt_version}` "
-        f"(sha256 `{run.decider.prompt_sha256[:12]}…`, render `{manager.prompt_render_sha256[:12]}…`)",
+        f"(sha256 `{run.decider.prompt_sha256[:12]}…`, render `{manager.prompt_render_sha256[:12]}…`)"
+        f" · personas `{manager.people[0].traits.persona_version}`",
         "",
-        f"All {len(outcomes)} citizens: {len(decided)} decided, {len(errors)} errors, "
-        f"{len(conversions)} add_to_cart (= {len(gateway.tracked)} `track_event` calls). "
-        + " · ".join(
-            f"{v}: {sum(o.decision == 'add_to_cart' for o in rows)}/{len(rows)} added"
-            for v, rows in by_variant.items()
-        )
-        + f" · carts over the citizen's budget: {len(over_budget)} of {len(conversions)}.",
+        "Variant-blind (D-028): this is a tuning run, so no menu or per-menu result is shown. "
+        "The point is whether each citizen reads as in character and sensible.",
         "",
-        "These are 20 citizens: too few to compare the menus. The point here is whether each "
-        "decision reads as in character and sensible.",
+        *realism_markdown(report),
         "",
+        *decisions_markdown(outcomes, manager.people, limit=10, blind=True),
     ]
-    for o in decided[:10]:
-        t = people[o.citizen_id].traits
-        flag = " ⚠️ over budget" if o in over_budget else ""
-        lines += [
-            f"## {o.citizen_id} · {people[o.citizen_id].name} · {t.age}, {t.occupation}, "
-            f"₹{t.budget_inr}, {t.network}, {t.preferred_language}, {t.tea_preference}, "
-            f"hunger {t.hunger_level}/5, {t.time_pressure} time pressure",
-            f"- Saw: **{o.variant}** ({o.language})",
-            f"- Glance: “{o.glance_thought}”",
-            f"- Decision: **{o.decision}** {o.items} → ₹{o.cart_value_inr}{flag}",
-            f"- Why: “{o.final_thought}” · tags {o.reason_tags} · confidence {o.confidence}",
-            "",
-        ]
     EVIDENCE.write_text("\n".join(lines) + "\n")

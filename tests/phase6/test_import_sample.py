@@ -48,6 +48,7 @@ def test_the_imported_sample_can_be_briefed_offline(settings) -> None:
     mayor = MayorService(settings, repo, runs, None, cli=FakeCli(), env_key=lambda e: "KEYDEV")
     brief = asyncio.run(mayor.brief(run_id, use_llm=False))
     facts = json.loads(brief.memo.facts_json)
-    assert facts["local"]["totals"]["conversions"] == 15
+    meta = json.loads((SAMPLE / "run.json").read_text())
+    assert facts["local"]["totals"]["conversions"] == meta["totals"]["conversions"]
     assert number_violations(brief.memo.markdown, facts) == []
     assert brief.memo.source == "template"

@@ -1,14 +1,14 @@
 {
-  "run_id": "run_20261127-1615_dev_6tlh",
+  "run_id": "run_20261127-1738_dev_txbl",
   "environment": "development",
   "mode": "live",
   "status": "completed",
-  "population_size": 20,
+  "population_size": 40,
   "model": "qwen/qwen3.8-27b",
-  "prompt_version": "citizen-v1",
-  "created_at": "2026-11-27T16:15:52.214446Z",
-  "started_at": "2026-11-27T16:15:52.235066Z",
-  "ended_at": "2026-11-27T16:17:55.936461Z",
+  "prompt_version": "citizen-v2",
+  "created_at": "2026-11-27T17:38:48.728066Z",
+  "started_at": "2026-11-27T17:38:48.747417Z",
+  "ended_at": "2026-11-27T17:43:52.877886Z",
   "scenario": "kulhad_corner",
   "config": {
     "spawn_interval_ms": 350,
@@ -19,20 +19,85 @@
     "llm_max_tokens": 300
   },
   "temperature": 0.7,
-  "prompt_sha256": "a05394e17e4981b22aa3ee0e640fb205d776e8829a99376cde5432114389becc",
-  "prompt_render_sha256": "9e1f9b81fbc14c637b2883324a696dc79948f4098ff7272016ff61c728239ea4",
-  "persona_file": "personas.v1.json",
-  "persona_sha256": "c8a45c9e4a56cdcfabf78e6151bfc1cc737c74ca776ae05335bc649417278e18",
-  "git_sha": "7638fb0",
+  "prompt_sha256": "6318c5796640799ffced50fa5194d852784cb0066b1784ec8b9f329c28aa2b96",
+  "prompt_render_sha256": "ebad06b51d5a9a7c15b583e8b822a181548040b29a8cbe0404993a8faaf25dbb",
+  "persona_file": "personas.v2.json",
+  "persona_sha256": "035324f8a5bade99ad5afa70f345bd541e7f953939ff9b036bf33667418f4d95",
+  "git_sha": "7a40706",
   "resumed": false,
   "error": null,
+  "world": {
+    "initial": {
+      "environment": "development",
+      "festival_banner": {
+        "enabled": false,
+        "text": "🪔 Diwali special — free elaichi upgrade"
+      },
+      "menu_language_default": "en",
+      "updated_at": "2026-11-27T17:38:49.021161Z"
+    },
+    "changes": []
+  },
   "totals": {
-    "citizens": 20,
-    "assigned": 20,
-    "decided": 20,
-    "conversions": 15,
+    "citizens": 40,
+    "assigned": 40,
+    "decided": 40,
+    "conversions": 23,
     "errors": 0,
     "excluded": 0,
     "untracked_conversions": 0
+  },
+  "realism": {
+    "label": "variant-blind realism report (pooled across both menus)",
+    "citizens": 40,
+    "decided": 40,
+    "errors": 0,
+    "excluded": 0,
+    "add_to_cart_rate": 0.575,
+    "leave_reason_mix": [
+      {
+        "tag": "not_hungry",
+        "count": 9
+      },
+      {
+        "tag": "fits_budget",
+        "count": 6
+      },
+      {
+        "tag": "over_budget",
+        "count": 6
+      },
+      {
+        "tag": "slow_page",
+        "count": 5
+      },
+      {
+        "tag": "no_time",
+        "count": 4
+      },
+      {
+        "tag": "wants_coffee",
+        "count": 3
+      },
+      {
+        "tag": "other",
+        "count": 1
+      },
+      {
+        "tag": "easy_choice",
+        "count": 1
+      }
+    ],
+    "contradictions": {
+      "citizens": 0,
+      "hunger": 0,
+      "budget": 0,
+      "examples": []
+    },
+    "over_budget": {
+      "repairs": 1,
+      "errors": 0
+    },
+    "combo_saves_money_claims": 5
   }
 }

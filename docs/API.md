@@ -466,6 +466,8 @@ The official result: typed in from the dashboard, or fetched from Flagsmith's AP
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `over_budget_carts` | map[string → integer or null] | yes |  |
+| `budget_repairs` | map[string → integer] | yes |  |
+| `over_budget_errors` | map[string → integer] | yes |  |
 
 ### `ReasonCount`
 
@@ -556,6 +558,7 @@ The official result: typed in from the dashboard, or fetched from Flagsmith's AP
 | `preferred_language` | "en" / "hi" | yes |  |
 | `diet` | "veg" / "eggetarian" / "non_veg" | yes |  |
 | `tea_preference` | "loves_chai" / "neutral" / "prefers_coffee" | yes |  |
+| `visit_intent` | "just_browsing" / "maybe" / "ready_to_buy" | yes |  |
 | `population` | "synthetic" / "human" | yes |  |
 | `persona_version` | string | yes |  |
 

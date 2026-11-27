@@ -159,14 +159,33 @@ def provision(
     )
 
 
-def _run_table(run, last: str = "") -> Table:
+def _run_table(run, last: str = "", *, blind: bool = False) -> Table:
+    """The live table. `blind` (tuning runs, D-028) pools both menus: no per-variant results."""
     stats = run.stats()
     totals = stats["totals"]
-    table = Table(title=f"{run.run_id} · {run.environment} · {run.mode} · {run.status}")
-    table.add_column("Variant")
+    suffix = " · variant-blind" if blind else ""
+    table = Table(title=f"{run.run_id} · {run.environment} · {run.mode} · {run.status}{suffix}")
+    table.add_column("Menu")
     for column in ("Exposures", "Conversions", "Rate", "Avg ₹", "Errors"):
         table.add_column(column, justify="right")
-    for name, block in stats["variants"].items():
+    blocks = stats["variants"].items()
+    if blind:
+        enrolled = sum(b["exposures"] for b in stats["variants"].values())
+        converted = sum(b["conversions"] for b in stats["variants"].values())
+        rate = converted / enrolled if enrolled else None
+        blocks = [
+            (
+                "both (pooled)",
+                {
+                    "exposures": enrolled,
+                    "conversions": converted,
+                    "conversion_rate": rate,
+                    "avg_cart_value_inr": None,
+                    "errors": totals["errors"],
+                },
+            )
+        ]
+    for name, block in blocks:
         rate = f"{block['conversion_rate']:.0%}" if block["conversion_rate"] is not None else "—"
         avg = (
             f"{block['avg_cart_value_inr']:.0f}" if block["avg_cart_value_inr"] is not None else "—"
@@ -186,6 +205,30 @@ def _run_table(run, last: str = "") -> Table:
     return table
 
 
+def _print_realism(report: dict) -> None:
+    """The variant-blind realism report (D-028): pooled across both menus."""
+    rate = report["add_to_cart_rate"]
+    leaves = ", ".join(f"{r['tag']} {r['count']}" for r in report["leave_reason_mix"]) or "none"
+    contradictions = report["contradictions"]
+    console.print(f"[bold]Realism ({report['label']})[/]")
+    console.print(
+        f"  add_to_cart rate {rate:.0%} · decided {report['decided']} · errors "
+        f"{report['errors']} · excluded {report['excluded']}"
+        if rate is not None
+        else "  no enrolled citizens"
+    )
+    console.print(f"  leave reasons: {leaves}")
+    console.print(
+        f"  contradictions with own traits: {contradictions['citizens']} citizens (hunger "
+        f"{contradictions['hunger']}, budget {contradictions['budget']})"
+    )
+    console.print(
+        f"  over budget: {report['over_budget']['repairs']} repaired, "
+        f"{report['over_budget']['errors']} still over (errors) · "
+        f"'combo saves money' claims: {report['combo_saves_money_claims']}"
+    )
+
+
 @app.command()
 def run(
     env: Annotated[
@@ -198,14 +241,24 @@ def run(
     spawn_interval_ms: Annotated[
         int | None, typer.Option(help="Override SIM_SPAWN_INTERVAL_MS.")
     ] = None,
+    blind: Annotated[
+        bool | None,
+        typer.Option(
+            "--blind/--no-blind",
+            help="Pool both menus in the output (default: on for live Development runs, which "
+            "are tuning runs, D-028).",
+        ),
+    ] = None,
 ) -> None:
     """Run a simulation here, with a live table. The recording goes to runs/<run_id>/."""
     import asyncio
+    from functools import partial
 
     from rich.live import Live
 
     from flagtown.flags.gateway import GatewayRegistry
     from flagtown.logging import configure_logging
+    from flagtown.sim.realism import realism_report
     from flagtown.sim.runner import RunManager
     from flagtown.store.db import make_engine
     from flagtown.store.repo import Repo
@@ -213,6 +266,7 @@ def run(
     _check_env(env)
     settings = _load_or_exit()
     configure_logging(settings, level="WARNING")
+    is_blind = (mode == "live" and env == "development") if blind is None else blind
 
     async def main() -> None:
         registry = GatewayRegistry(settings)
@@ -222,14 +276,16 @@ def run(
         try:
             current = await manager.start(env, size, mode, spawn_interval_ms=spawn_interval_ms)
             queue, _ = current.channel.subscribe()
-            with Live(_run_table(current), console=console, refresh_per_second=4) as live:
+            table = partial(_run_table, blind=is_blind)
+            with Live(table(current), console=console, refresh_per_second=4) as live:
                 last = ""
                 while (event := await queue.get()) is not None:
                     if event["type"] == "citizen.decided":
                         d = event["data"]
                         last = f"{event['citizen_id']}: {d['decision']} — {d['final_thought']}"
-                    live.update(_run_table(current, last))
+                    live.update(table(current, last))
             await manager.wait(current.run_id)
+            _print_realism(realism_report(current.outcomes, manager.people))
             console.print(
                 f"\nRecording: runs/{current.run_id}/events.jsonl · status {current.status}"
             )
@@ -242,6 +298,46 @@ def run(
     except (FlagTownError, ConfigError) as exc:
         console.print(f"[bold red]Stopped:[/] {exc}")
         raise typer.Exit(1) from None
+
+
+@app.command("decisions")
+def decisions_cmd(
+    run_id: Annotated[str, typer.Argument()],
+    limit: Annotated[int, typer.Option(help="How many (the first decided citizens by id).")] = 10,
+    blind: Annotated[
+        bool, typer.Option("--blind/--no-blind", help="Hide which menu each citizen saw.")
+    ] = True,
+    out: Annotated[Path | None, typer.Option(help="Also write the Markdown to this file.")] = None,
+) -> None:
+    """Show a run's decisions and its variant-blind realism report (no hand-picking)."""
+    from rich.markdown import Markdown
+
+    from flagtown.personas.generator import load_personas
+    from flagtown.sim.realism import decisions_markdown, realism_markdown, realism_report
+    from flagtown.store.db import make_engine
+    from flagtown.store.repo import Repo
+
+    settings = _load_or_exit()
+    repo = Repo(make_engine(settings.database_url))
+    row = repo.get_run(run_id)
+    if row is None:
+        console.print(f"[red]No run {run_id}.[/]")
+        raise typer.Exit(1)
+    people = load_personas()
+    outcomes = repo.outcomes(run_id)
+    text = "\n".join(
+        [
+            f"# {run_id} · {row.environment} · {row.mode} · model `{row.model}` · "
+            f"prompt `{row.prompt_version}`",
+            "",
+            *realism_markdown(realism_report(outcomes, people)),
+            "",
+            *decisions_markdown(outcomes, people, limit=limit, blind=blind),
+        ]
+    )
+    if out is not None:
+        out.write_text(text + "\n", encoding="utf-8")
+    console.print(Markdown(text))
 
 
 @app.command()
@@ -548,10 +644,19 @@ def mayor_approve(
     console.print(f"[bold]{p['title']}[/] ({p['kind']}, {p['environment']}, risk {p['risk']})")
     for command in p["commands"]:
         console.print(f"  $ {command}", markup=False)
+    from flagtown.mayor.proposals import needs_production_confirmation
+
+    expected = (
+        "production"
+        if needs_production_confirmation(row.kind, row.environment)
+        else row.environment
+    )
+    if expected == "production" and row.environment != "production":
+        console.print("This creates a project-wide flag: it will exist (off) in Production too.")
     typed = confirm_environment
     if typed is None:
         typed = typer.prompt(
-            f"Type the environment name to approve ({row.environment})",
+            f"Type the environment name to approve ({expected})",
             default="",
             show_default=False,
         )
@@ -707,7 +812,7 @@ app.add_typer(personas_app, name="personas")
 
 @personas_app.command("generate")
 def personas_generate(seed: Annotated[int, typer.Option(help="Random seed.")] = 42) -> None:
-    """Write data/personas.v1.json deterministically (same seed → same bytes)."""
+    """Write data/personas.v2.json deterministically (same seed → same bytes)."""
     import hashlib
 
     from flagtown.personas.generator import write_personas

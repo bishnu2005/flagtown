@@ -2,9 +2,9 @@
 
 ```text
 🚦 GATE 1 — Flagsmith connection: PASS
-Time: 2026-11-27 20:55 IST · Commit: cd1e489 (+ uncommitted changes)
+Time: 2026-11-27 23:05 IST · Commit: 7a40706 (+ uncommitted changes)
 Lint/format: ✅
-Offline tests (phases 0–1): 146/146 ✅
+Offline tests (phases 0–1): 148/148 ✅
 Live checks: ✅ pytest -m live tests/phase1 (1/1) · ✅ uv run flagtown doctor --env development (exit 0)
 Secret scan: ✅
 Human checks: H1 The 3 smoke identities appear in the Development experiment's Exposures panel (screenshot saved to docs/screenshots/) ✅ confirmed
@@ -15,14 +15,14 @@ Verdict: PASS → waiting for "proceed"
 
 | Group | Check | Result | Time | Detail |
 |---|---|---|---|---|
-| lint | `ruff check` | ✅ | 0.1 s | exit 0 |
+| lint | `ruff check` | ✅ | 0.0 s | exit 0 |
 | lint | `ruff format --check` | ✅ | 0.0 s | exit 0 |
-| secrets | `secret scan (tree + history)` | ✅ | 0.2 s | ✅ secret scan: clean (tree: 72 files · history: 2 commits) |
-| offline | `offline tests (phases 0–1)` | ✅ | 7.3 s | 146/146 |
-| live | `pytest -m live tests/phase1` | ✅ | 3.9 s | 1/1 |
-| live | `uv run flagtown doctor --env development` | ✅ | 12.0 s | exit 0 |
+| secrets | `secret scan (tree + history)` | ✅ | 0.2 s | ✅ secret scan: clean (tree: 186 files · history: 10 commits) |
+| offline | `offline tests (phases 0–1)` | ✅ | 4.1 s | 148/148 |
+| live | `pytest -m live tests/phase1` | ✅ | 3.1 s | 1/1 |
+| live | `uv run flagtown doctor --env development` | ✅ | 9.9 s | exit 0 |
 
-## Offline tests (146)
+## Offline tests (148)
 
 <details><summary>Every test in this run</summary>
 
@@ -42,8 +42,10 @@ Verdict: PASS → waiting for "proceed"
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[FLAGSMITH_METRIC_EVENT]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_BASE_URL]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_CONCURRENCY]`
+- ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_DAILY_TOKEN_BUDGET]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_MAX_RPM]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_MAX_TOKENS]`
+- ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_MAX_TPM]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_PROVIDER]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_TEMPERATURE]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_TIMEOUT_S]`
@@ -75,7 +77,7 @@ Verdict: PASS → waiting for "proceed"
 - ✅ `phase0/test_repo_hygiene::test_runtime_and_secret_files_are_git_ignored[data/flagtown.db-journal]`
 - ✅ `phase0/test_repo_hygiene::test_runtime_and_secret_files_are_git_ignored[.gate_state/phase-0.json]`
 - ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[.env.example]`
-- ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[data/personas.v1.json]`
+- ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[data/personas.v2.json]`
 - ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[samples/demo-run/events.jsonl]`
 - ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[docs/gates/phase-0.md]`
 - ✅ `phase0/test_repo_hygiene::test_b6_layout_exists[CLAUDE.md]`

@@ -76,6 +76,7 @@ class DecisionRow(SQLModel, table=True):
     prompt_version: str | None = None
     prompt_sha256: str | None = None
     usage_json: str | None = None
+    repairs_json: str | None = None  # added for D-028; db.py adds it to older databases
     created_at: str | None = None
 
 

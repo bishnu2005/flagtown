@@ -2,9 +2,9 @@
 
 ```text
 🚦 GATE 0 — Scaffold and gate machinery: PASS
-Time: 2026-11-27 18:29 IST · Commit: 1878c50 (+ uncommitted changes)
+Time: 2026-11-27 23:05 IST · Commit: 7a40706 (+ uncommitted changes)
 Lint/format: ✅
-Offline tests (phases 0–0): 114/114 ✅
+Offline tests (phases 0–0): 116/116 ✅
 Live checks: N.A. (no live checks in this phase)
 Secret scan: ✅
 Human checks: H1 The repo is visible on GitHub with the first commit pushed ✅ confirmed
@@ -17,11 +17,11 @@ Verdict: PASS → waiting for "proceed"
 |---|---|---|---|---|
 | lint | `ruff check` | ✅ | 0.1 s | exit 0 |
 | lint | `ruff format --check` | ✅ | 0.0 s | exit 0 |
-| secrets | `secret scan (tree + history)` | ✅ | 0.1 s | ✅ secret scan: clean (tree: 56 files · history: 1 commits) |
-| offline | `offline tests (phases 0–0)` | ✅ | 5.9 s | 114/114 |
+| secrets | `secret scan (tree + history)` | ✅ | 0.3 s | ✅ secret scan: clean (tree: 186 files · history: 10 commits) |
+| offline | `offline tests (phases 0–0)` | ✅ | 3.6 s | 116/116 |
 | live | `live checks` | N.A. | 0.0 s | no live checks in this phase |
 
-## Offline tests (114)
+## Offline tests (116)
 
 <details><summary>Every test in this run</summary>
 
@@ -41,8 +41,10 @@ Verdict: PASS → waiting for "proceed"
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[FLAGSMITH_METRIC_EVENT]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_BASE_URL]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_CONCURRENCY]`
+- ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_DAILY_TOKEN_BUDGET]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_MAX_RPM]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_MAX_TOKENS]`
+- ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_MAX_TPM]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_PROVIDER]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_TEMPERATURE]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_TIMEOUT_S]`
@@ -74,7 +76,7 @@ Verdict: PASS → waiting for "proceed"
 - ✅ `phase0/test_repo_hygiene::test_runtime_and_secret_files_are_git_ignored[data/flagtown.db-journal]`
 - ✅ `phase0/test_repo_hygiene::test_runtime_and_secret_files_are_git_ignored[.gate_state/phase-0.json]`
 - ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[.env.example]`
-- ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[data/personas.v1.json]`
+- ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[data/personas.v2.json]`
 - ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[samples/demo-run/events.jsonl]`
 - ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[docs/gates/phase-0.md]`
 - ✅ `phase0/test_repo_hygiene::test_b6_layout_exists[CLAUDE.md]`

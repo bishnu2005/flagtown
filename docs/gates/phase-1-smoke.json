@@ -76,5 +76,31 @@
         "event": "add_to_cart"
       }
     ]
+  },
+  {
+    "at": "2026-11-27T17:35:45+00:00",
+    "visits": [
+      {
+        "identifier": "ft-dev-x42e-smoke1",
+        "variant": "a_la_carte",
+        "variant_key": "control",
+        "experiment_id": 1447,
+        "event": "add_to_cart"
+      },
+      {
+        "identifier": "ft-dev-x42e-smoke2",
+        "variant": "combo_first",
+        "variant_key": "combo_first",
+        "experiment_id": 1447,
+        "event": "add_to_cart"
+      },
+      {
+        "identifier": "ft-dev-x42e-smoke3",
+        "variant": "a_la_carte",
+        "variant_key": "control",
+        "experiment_id": 1447,
+        "event": "add_to_cart"
+      }
+    ]
   }
 ]

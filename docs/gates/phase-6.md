@@ -2,10 +2,10 @@
 
 ```text
 🚦 GATE 6 — Mayor agent: PENDING
-Time: 2026-11-27 22:42 IST · Commit: c350266 (+ uncommitted changes)
+Time: 2026-11-28 02:26 IST · Commit: 7a40706 (+ uncommitted changes)
 Lint/format: ✅
-Offline tests (phases 0–6): 421/421 ✅
-Live checks: ✅ pytest -m live tests/phase6 (2/2)
+Offline tests (phases 0–6): 480/480 ✅
+Live checks: ✅ pytest -m live tests/phase6 (4/4)
 Secret scan: ✅
 Human checks: H1 I read one generated memo and confirm it's clear and its numbers match the stats ⏳ waiting
 Verdict: PENDING → every automated and live check passes; waiting for human checks H1 (reply `confirm H1`)
@@ -17,11 +17,11 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 |---|---|---|---|---|
 | lint | `ruff check` | ✅ | 0.0 s | exit 0 |
 | lint | `ruff format --check` | ✅ | 0.0 s | exit 0 |
-| secrets | `secret scan (tree + history)` | ✅ | 0.2 s | ✅ secret scan: clean (tree: 183 files · history: 8 commits) |
-| offline | `offline tests (phases 0–6)` | ✅ | 34.1 s | 421/421 |
-| live | `pytest -m live tests/phase6` | ✅ | 39.1 s | 2/2 |
+| secrets | `secret scan (tree + history)` | ✅ | 0.2 s | ✅ secret scan: clean (tree: 190 files · history: 10 commits) |
+| offline | `offline tests (phases 0–6)` | ✅ | 56.5 s | 480/480 |
+| live | `pytest -m live tests/phase6` | ✅ | 56.1 s | 4/4 |
 
-## Offline tests (421)
+## Offline tests (480)
 
 <details><summary>Every test in this run</summary>
 
@@ -76,7 +76,7 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 - ✅ `phase0/test_repo_hygiene::test_runtime_and_secret_files_are_git_ignored[data/flagtown.db-journal]`
 - ✅ `phase0/test_repo_hygiene::test_runtime_and_secret_files_are_git_ignored[.gate_state/phase-0.json]`
 - ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[.env.example]`
-- ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[data/personas.v1.json]`
+- ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[data/personas.v2.json]`
 - ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[samples/demo-run/events.jsonl]`
 - ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[docs/gates/phase-0.md]`
 - ✅ `phase0/test_repo_hygiene::test_b6_layout_exists[CLAUDE.md]`
@@ -230,6 +230,10 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 - ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[hunger_level-3]`
 - ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[hunger_level-4]`
 - ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[hunger_level-5]`
+- ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[visit_intent-just_browsing]`
+- ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[visit_intent-maybe]`
+- ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[visit_intent-ready_to_buy]`
+- ✅ `phase2/test_personas::test_visit_intent_has_the_v2_weights_and_is_independent_of_other_traits`
 - ✅ `phase2/test_personas::test_hindi_is_about_30_and_coffee_about_15_percent`
 - ✅ `phase2/test_personas::test_ages_are_consistent_with_occupations_and_bands`
 - ✅ `phase2/test_personas::test_budget_is_skewed_low_and_drives_price_sensitivity`
@@ -278,6 +282,12 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 - ✅ `phase4/test_budget_and_resume::test_running_out_mid_run_pauses_and_resume_finishes_every_citizen`
 - ✅ `phase4/test_budget_and_resume::test_tokens_used_today_counts_stored_usage`
 - ✅ `phase4/test_budget_and_resume::test_run_json_records_both_prompt_hashes_and_resume_checks_the_fingerprint`
+- ✅ `phase4/test_budget_repair::test_one_neutral_repair_then_a_decision_within_budget`
+- ✅ `phase4/test_budget_repair::test_the_repair_is_identical_for_both_variants`
+- ✅ `phase4/test_budget_repair::test_still_over_budget_after_the_repair_is_an_error`
+- ✅ `phase4/test_budget_repair::test_the_engine_turns_any_over_budget_cart_into_an_error`
+- ✅ `phase4/test_budget_repair::test_repairs_and_errors_are_counted_per_variant_and_stored`
+- ✅ `phase4/test_budget_repair::test_an_older_database_gets_the_new_column`
 - ✅ `phase4/test_citizen_decider::test_a_valid_reply_becomes_a_decision_with_metadata`
 - ✅ `phase4/test_citizen_decider::test_invalid_json_is_repaired_then_accepted`
 - ✅ `phase4/test_citizen_decider::test_invalid_json_after_two_repairs_is_an_error`
@@ -343,8 +353,32 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 - ✅ `phase4/test_prompt::test_persona_card_uses_traits_only`
 - ✅ `phase4/test_prompt::test_item_legend_lists_every_catalog_id_alphabetically`
 - ✅ `phase4/test_prompt::test_prompt_rendering_is_deterministic`
-- ✅ `phase4/test_prompt::test_budget_is_stated_as_a_hard_limit`
+- ✅ `phase4/test_prompt::test_budget_is_in_plain_words`
+- ✅ `phase4/test_prompt::test_hunger_is_plain_language_with_no_numbers[1-You're not really hungry]`
+- ✅ `phase4/test_prompt::test_hunger_is_plain_language_with_no_numbers[2-You're not really hungry]`
+- ✅ `phase4/test_prompt::test_hunger_is_plain_language_with_no_numbers[3-You could eat a little something]`
+- ✅ `phase4/test_prompt::test_hunger_is_plain_language_with_no_numbers[4-You're hungry]`
+- ✅ `phase4/test_prompt::test_hunger_is_plain_language_with_no_numbers[5-You're hungry]`
+- ✅ `phase4/test_prompt::test_visit_intent_is_described[just_browsing-You're just browsing, with no plan to buy anything.]`
+- ✅ `phase4/test_prompt::test_visit_intent_is_described[maybe-You might buy something if it catches your eye.]`
+- ✅ `phase4/test_prompt::test_visit_intent_is_described[ready_to_buy-You came here meaning to buy something.]`
 - ✅ `phase4/test_prompt::test_render_fingerprint_is_stable_and_covers_text_built_in_code`
+- ✅ `phase4/test_realism::test_hunger_contradictions[2-Too hungry to eat just samosa.-expected0]`
+- ✅ `phase4/test_realism::test_hunger_contradictions[1-I'm starving, give me everything.-expected1]`
+- ✅ `phase4/test_realism::test_hunger_contradictions[2-I'm not hungry at all.-expected2]`
+- ✅ `phase4/test_realism::test_hunger_contradictions[5-Not really hungry today.-expected3]`
+- ✅ `phase4/test_realism::test_hunger_contradictions[5-I'm starving!-expected4]`
+- ✅ `phase4/test_realism::test_hunger_contradictions[3-I'm hungry.-expected5]`
+- ✅ `phase4/test_realism::test_money_contradictions_allow_the_budget_and_what_is_left`
+- ✅ `phase4/test_realism::test_combo_saves_money_claims[I love that combo, it saves money and gives me my favorite snack.-True]`
+- ✅ `phase4/test_realism::test_combo_saves_money_claims[Combo is a better deal than buying both.-True]`
+- ✅ `phase4/test_realism::test_combo_saves_money_claims[The combo is cheaper than chai and samosa.-True]`
+- ✅ `phase4/test_realism::test_combo_saves_money_claims[The combo is only 30 rupees, fits my budget, and saves me time.-False]`
+- ✅ `phase4/test_realism::test_combo_saves_money_claims[Samosa is cheaper.-False]`
+- ✅ `phase4/test_realism::test_combo_saves_money_claims[The combo is good value.-False]`
+- ✅ `phase4/test_realism::test_the_report_is_variant_blind_and_counts_correctly`
+- ✅ `phase4/test_realism::test_confidence_is_left_out_of_the_stats`
+- ✅ `phase4/test_realism::test_the_cli_table_is_variant_blind_for_tuning_runs`
 - ✅ `phase4/test_secret_scan_llm_keys::test_new_llm_key_names_are_caught[LLM_API_KEY_2]`
 - ✅ `phase4/test_secret_scan_llm_keys::test_new_llm_key_names_are_caught[LLM_API_KEY_3]`
 - ✅ `phase4/test_secret_scan_llm_keys::test_new_llm_key_names_are_caught[LLM_FALLBACK_API_KEY]`
@@ -382,6 +416,7 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 - ✅ `phase5/test_stats_math::test_segment_filter_matches_hand_computed`
 - ✅ `phase5/test_stats_math::test_empty_run_has_no_rates`
 - ✅ `phase5/test_stats_math::test_without_budgets_the_quality_count_is_unknown`
+- ✅ `phase5/test_stats_math::test_repairs_and_over_budget_errors_are_counted_per_variant`
 - ✅ `phase5/test_world::test_poller_reports_banner_changes_only`
 - ✅ `phase5/test_world::test_poller_survives_gateway_errors`
 - ✅ `phase5/test_world::test_change_outside_development_warns`
@@ -413,9 +448,31 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 - ✅ `phase6/test_mayor_cli::test_cli_dry_run_prints_the_exact_commands_and_changes_nothing`
 - ✅ `phase6/test_mayor_cli::test_cli_execute_refuses_an_unapproved_proposal`
 - ✅ `phase6/test_mayor_cli::test_cli_reject`
-- ✅ `phase6/test_mayor_math::test_wilson_interval_matches_hand_computation`
+- ✅ `phase6/test_mayor_math::test_credible_interval_matches_closed_forms[0-0-0.025-0.975]`
+- ✅ `phase6/test_mayor_math::test_credible_interval_matches_closed_forms[1-1-0.15811388300841897-0.9874208829065749]`
+- ✅ `phase6/test_mayor_math::test_credible_interval_matches_closed_forms[0-1-0.012579117093425074-0.841886116991581]`
+- ✅ `phase6/test_mayor_math::test_beta_cdf_matches_numerical_integration[6-6]`
+- ✅ `phase6/test_mayor_math::test_beta_cdf_matches_numerical_integration[8-4]`
+- ✅ `phase6/test_mayor_math::test_beta_cdf_matches_numerical_integration[12-30]`
+- ✅ `phase6/test_mayor_math::test_beta_cdf_matches_numerical_integration[31-11]`
+- ✅ `phase6/test_mayor_math::test_symmetric_counts_give_a_symmetric_interval_with_95_percent_inside`
 - ✅ `phase6/test_mayor_math::test_prob_b_beats_a_matches_known_values`
 - ✅ `phase6/test_mayor_math::test_prob_b_beats_a_rejects_impossible_counts`
+- ✅ `phase6/test_memo_fixes::test_small_cells_read_too_few_and_large_cells_show_rates`
+- ✅ `phase6/test_memo_fixes::test_the_verdict_is_one_sentence_with_direction_and_uncertainty[None-None-converted more often here-too uncertain to trust]`
+- ✅ `phase6/test_memo_fixes::test_the_verdict_is_one_sentence_with_direction_and_uncertainty[None-big-converted more often than-probability]`
+- ✅ `phase6/test_memo_fixes::test_the_verdict_is_one_sentence_with_direction_and_uncertainty[win-big-favours combo_first-probability]`
+- ✅ `phase6/test_memo_fixes::test_the_verdict_is_one_sentence_with_direction_and_uncertainty[unclear-big-no clear winner-short of the 95% needed]`
+- ✅ `phase6/test_memo_fixes::test_the_verdict_is_one_sentence_with_direction_and_uncertainty[no_inference-big-converted more often than-no probability of being best yet]`
+- ✅ `phase6/test_memo_fixes::test_a_two_sentence_llm_verdict_is_regenerated`
+- ✅ `phase6/test_memo_fixes::test_quotes_skip_over_budget_and_contradicting_decisions_and_label_false_claims`
+- ✅ `phase6/test_memo_fixes::test_quotes_ignore_confidence`
+- ✅ `phase6/test_memo_fixes::test_the_project_wide_followup_needs_production_typed`
+- ✅ `phase6/test_memo_fixes::test_the_mayor_prompt_is_v2_and_asks_for_contrast_and_surprise`
+- ✅ `phase6/test_memo_fixes::test_overclaims_are_rejected_until_flagsmith_calls_a_winner`
+- ✅ `phase6/test_memo_fixes::test_an_overclaiming_llm_narrative_is_regenerated`
+- ✅ `phase6/test_memo_fixes::test_a_verdict_must_name_the_direction`
+- ✅ `phase6/test_memo_fixes::test_a_verdict_without_a_direction_is_regenerated`
 - ✅ `phase6/test_number_check::test_numbers_in_text`
 - ✅ `phase6/test_number_check::test_numbers_from_the_facts_pass`
 - ✅ `phase6/test_number_check::test_an_invented_number_is_rejected`
@@ -426,12 +483,14 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 - ✅ `phase6/test_number_check::test_render_puts_the_narrative_in_its_sections`
 - ✅ `phase6/test_number_check::test_a_narrative_field_with_an_invented_number_fails_the_whole_memo[verdict]`
 - ✅ `phase6/test_number_check::test_a_narrative_field_with_an_invented_number_fails_the_whole_memo[why]`
+- ✅ `phase6/test_number_check::test_a_narrative_field_with_an_invented_number_fails_the_whole_memo[surprise]`
 - ✅ `phase6/test_number_check::test_a_narrative_field_with_an_invented_number_fails_the_whole_memo[caveats]`
 - ✅ `phase6/test_number_check::test_a_narrative_field_with_an_invented_number_fails_the_whole_memo[next_steps]`
 - ✅ `phase6/test_number_check::test_the_narrative_check_ignores_digits_inside_ids`
 - ✅ `phase6/test_proposals::test_only_the_four_legal_transitions_are_allowed`
 - ✅ `phase6/test_proposals::test_a_development_run_gets_a_followup_and_a_toggle`
 - ✅ `phase6/test_proposals::test_followup_variants_come_from_the_top_leave_reasons`
+- ✅ `phase6/test_proposals::test_the_followup_flag_is_project_wide_medium_risk_and_needs_production_typed`
 - ✅ `phase6/test_proposals::test_no_followup_with_fewer_than_two_known_leave_reasons`
 - ✅ `phase6/test_proposals::test_the_toggle_turns_the_banner_off_when_it_ended_on`
 - ✅ `phase6/test_proposals::test_without_an_environment_key_there_is_no_toggle`

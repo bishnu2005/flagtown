@@ -2,9 +2,9 @@
 
 ```text
 🚦 GATE 5 — API, stats, world flags: PASS
-Time: 2026-11-27 22:53 IST · Commit: e189c82
+Time: 2026-11-28 02:18 IST · Commit: 7a40706 (+ uncommitted changes)
 Lint/format: ✅
-Offline tests (phases 0–5): 364/364 ✅
+Offline tests (phases 0–5): 399/399 ✅
 Live checks: ✅ pytest -m live tests/phase5 (1/1)
 Secret scan: ✅
 Human checks: H1 I did the toggle and saw the event ✅ confirmed
@@ -15,13 +15,13 @@ Verdict: PASS → waiting for "proceed"
 
 | Group | Check | Result | Time | Detail |
 |---|---|---|---|---|
-| lint | `ruff check` | ✅ | 0.1 s | exit 0 |
+| lint | `ruff check` | ✅ | 0.0 s | exit 0 |
 | lint | `ruff format --check` | ✅ | 0.0 s | exit 0 |
-| secrets | `secret scan (tree + history)` | ✅ | 0.2 s | ✅ secret scan: clean (tree: 183 files · history: 9 commits) |
-| offline | `offline tests (phases 0–5)` | ✅ | 31.2 s | 364/364 |
-| live | `pytest -m live tests/phase5` | ✅ | 26.5 s | 1/1 |
+| secrets | `secret scan (tree + history)` | ✅ | 0.2 s | ✅ secret scan: clean (tree: 190 files · history: 10 commits) |
+| offline | `offline tests (phases 0–5)` | ✅ | 54.2 s | 399/399 |
+| live | `pytest -m live tests/phase5` | ✅ | 13.8 s | 1/1 |
 
-## Offline tests (364)
+## Offline tests (399)
 
 <details><summary>Every test in this run</summary>
 
@@ -76,7 +76,7 @@ Verdict: PASS → waiting for "proceed"
 - ✅ `phase0/test_repo_hygiene::test_runtime_and_secret_files_are_git_ignored[data/flagtown.db-journal]`
 - ✅ `phase0/test_repo_hygiene::test_runtime_and_secret_files_are_git_ignored[.gate_state/phase-0.json]`
 - ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[.env.example]`
-- ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[data/personas.v1.json]`
+- ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[data/personas.v2.json]`
 - ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[samples/demo-run/events.jsonl]`
 - ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[docs/gates/phase-0.md]`
 - ✅ `phase0/test_repo_hygiene::test_b6_layout_exists[CLAUDE.md]`
@@ -230,6 +230,10 @@ Verdict: PASS → waiting for "proceed"
 - ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[hunger_level-3]`
 - ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[hunger_level-4]`
 - ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[hunger_level-5]`
+- ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[visit_intent-just_browsing]`
+- ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[visit_intent-maybe]`
+- ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[visit_intent-ready_to_buy]`
+- ✅ `phase2/test_personas::test_visit_intent_has_the_v2_weights_and_is_independent_of_other_traits`
 - ✅ `phase2/test_personas::test_hindi_is_about_30_and_coffee_about_15_percent`
 - ✅ `phase2/test_personas::test_ages_are_consistent_with_occupations_and_bands`
 - ✅ `phase2/test_personas::test_budget_is_skewed_low_and_drives_price_sensitivity`
@@ -278,6 +282,12 @@ Verdict: PASS → waiting for "proceed"
 - ✅ `phase4/test_budget_and_resume::test_running_out_mid_run_pauses_and_resume_finishes_every_citizen`
 - ✅ `phase4/test_budget_and_resume::test_tokens_used_today_counts_stored_usage`
 - ✅ `phase4/test_budget_and_resume::test_run_json_records_both_prompt_hashes_and_resume_checks_the_fingerprint`
+- ✅ `phase4/test_budget_repair::test_one_neutral_repair_then_a_decision_within_budget`
+- ✅ `phase4/test_budget_repair::test_the_repair_is_identical_for_both_variants`
+- ✅ `phase4/test_budget_repair::test_still_over_budget_after_the_repair_is_an_error`
+- ✅ `phase4/test_budget_repair::test_the_engine_turns_any_over_budget_cart_into_an_error`
+- ✅ `phase4/test_budget_repair::test_repairs_and_errors_are_counted_per_variant_and_stored`
+- ✅ `phase4/test_budget_repair::test_an_older_database_gets_the_new_column`
 - ✅ `phase4/test_citizen_decider::test_a_valid_reply_becomes_a_decision_with_metadata`
 - ✅ `phase4/test_citizen_decider::test_invalid_json_is_repaired_then_accepted`
 - ✅ `phase4/test_citizen_decider::test_invalid_json_after_two_repairs_is_an_error`
@@ -343,8 +353,32 @@ Verdict: PASS → waiting for "proceed"
 - ✅ `phase4/test_prompt::test_persona_card_uses_traits_only`
 - ✅ `phase4/test_prompt::test_item_legend_lists_every_catalog_id_alphabetically`
 - ✅ `phase4/test_prompt::test_prompt_rendering_is_deterministic`
-- ✅ `phase4/test_prompt::test_budget_is_stated_as_a_hard_limit`
+- ✅ `phase4/test_prompt::test_budget_is_in_plain_words`
+- ✅ `phase4/test_prompt::test_hunger_is_plain_language_with_no_numbers[1-You're not really hungry]`
+- ✅ `phase4/test_prompt::test_hunger_is_plain_language_with_no_numbers[2-You're not really hungry]`
+- ✅ `phase4/test_prompt::test_hunger_is_plain_language_with_no_numbers[3-You could eat a little something]`
+- ✅ `phase4/test_prompt::test_hunger_is_plain_language_with_no_numbers[4-You're hungry]`
+- ✅ `phase4/test_prompt::test_hunger_is_plain_language_with_no_numbers[5-You're hungry]`
+- ✅ `phase4/test_prompt::test_visit_intent_is_described[just_browsing-You're just browsing, with no plan to buy anything.]`
+- ✅ `phase4/test_prompt::test_visit_intent_is_described[maybe-You might buy something if it catches your eye.]`
+- ✅ `phase4/test_prompt::test_visit_intent_is_described[ready_to_buy-You came here meaning to buy something.]`
 - ✅ `phase4/test_prompt::test_render_fingerprint_is_stable_and_covers_text_built_in_code`
+- ✅ `phase4/test_realism::test_hunger_contradictions[2-Too hungry to eat just samosa.-expected0]`
+- ✅ `phase4/test_realism::test_hunger_contradictions[1-I'm starving, give me everything.-expected1]`
+- ✅ `phase4/test_realism::test_hunger_contradictions[2-I'm not hungry at all.-expected2]`
+- ✅ `phase4/test_realism::test_hunger_contradictions[5-Not really hungry today.-expected3]`
+- ✅ `phase4/test_realism::test_hunger_contradictions[5-I'm starving!-expected4]`
+- ✅ `phase4/test_realism::test_hunger_contradictions[3-I'm hungry.-expected5]`
+- ✅ `phase4/test_realism::test_money_contradictions_allow_the_budget_and_what_is_left`
+- ✅ `phase4/test_realism::test_combo_saves_money_claims[I love that combo, it saves money and gives me my favorite snack.-True]`
+- ✅ `phase4/test_realism::test_combo_saves_money_claims[Combo is a better deal than buying both.-True]`
+- ✅ `phase4/test_realism::test_combo_saves_money_claims[The combo is cheaper than chai and samosa.-True]`
+- ✅ `phase4/test_realism::test_combo_saves_money_claims[The combo is only 30 rupees, fits my budget, and saves me time.-False]`
+- ✅ `phase4/test_realism::test_combo_saves_money_claims[Samosa is cheaper.-False]`
+- ✅ `phase4/test_realism::test_combo_saves_money_claims[The combo is good value.-False]`
+- ✅ `phase4/test_realism::test_the_report_is_variant_blind_and_counts_correctly`
+- ✅ `phase4/test_realism::test_confidence_is_left_out_of_the_stats`
+- ✅ `phase4/test_realism::test_the_cli_table_is_variant_blind_for_tuning_runs`
 - ✅ `phase4/test_secret_scan_llm_keys::test_new_llm_key_names_are_caught[LLM_API_KEY_2]`
 - ✅ `phase4/test_secret_scan_llm_keys::test_new_llm_key_names_are_caught[LLM_API_KEY_3]`
 - ✅ `phase4/test_secret_scan_llm_keys::test_new_llm_key_names_are_caught[LLM_FALLBACK_API_KEY]`
@@ -382,6 +416,7 @@ Verdict: PASS → waiting for "proceed"
 - ✅ `phase5/test_stats_math::test_segment_filter_matches_hand_computed`
 - ✅ `phase5/test_stats_math::test_empty_run_has_no_rates`
 - ✅ `phase5/test_stats_math::test_without_budgets_the_quality_count_is_unknown`
+- ✅ `phase5/test_stats_math::test_repairs_and_over_budget_errors_are_counted_per_variant`
 - ✅ `phase5/test_world::test_poller_reports_banner_changes_only`
 - ✅ `phase5/test_world::test_poller_survives_gateway_errors`
 - ✅ `phase5/test_world::test_change_outside_development_warns`

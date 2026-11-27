@@ -2,9 +2,9 @@
 
 ```text
 🚦 GATE 2 — Citizens and menu: PASS
-Time: 2026-11-27 21:00 IST · Commit: 4af6931 (+ uncommitted changes)
+Time: 2026-11-27 23:06 IST · Commit: 7a40706 (+ uncommitted changes)
 Lint/format: ✅
-Offline tests (phases 0–2): 220/220 ✅
+Offline tests (phases 0–2): 226/226 ✅
 Live checks: ✅ pytest -m live tests/phase2 (1/1)
 Secret scan: ✅
 Human checks: none for this phase
@@ -15,13 +15,13 @@ Verdict: PASS → waiting for "proceed"
 
 | Group | Check | Result | Time | Detail |
 |---|---|---|---|---|
-| lint | `ruff check` | ✅ | 0.1 s | exit 0 |
-| lint | `ruff format --check` | ✅ | 0.1 s | exit 0 |
-| secrets | `secret scan (tree + history)` | ✅ | 0.2 s | ✅ secret scan: clean (tree: 101 files · history: 3 commits) |
-| offline | `offline tests (phases 0–2)` | ✅ | 6.7 s | 220/220 |
-| live | `pytest -m live tests/phase2` | ✅ | 1.3 s | 1/1 |
+| lint | `ruff check` | ✅ | 0.0 s | exit 0 |
+| lint | `ruff format --check` | ✅ | 0.0 s | exit 0 |
+| secrets | `secret scan (tree + history)` | ✅ | 0.2 s | ✅ secret scan: clean (tree: 186 files · history: 10 commits) |
+| offline | `offline tests (phases 0–2)` | ✅ | 4.2 s | 226/226 |
+| live | `pytest -m live tests/phase2` | ✅ | 0.8 s | 1/1 |
 
-## Offline tests (220)
+## Offline tests (226)
 
 <details><summary>Every test in this run</summary>
 
@@ -41,8 +41,10 @@ Verdict: PASS → waiting for "proceed"
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[FLAGSMITH_METRIC_EVENT]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_BASE_URL]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_CONCURRENCY]`
+- ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_DAILY_TOKEN_BUDGET]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_MAX_RPM]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_MAX_TOKENS]`
+- ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_MAX_TPM]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_PROVIDER]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_TEMPERATURE]`
 - ✅ `phase0/test_config::test_every_non_blank_example_key_is_required[LLM_TIMEOUT_S]`
@@ -74,7 +76,7 @@ Verdict: PASS → waiting for "proceed"
 - ✅ `phase0/test_repo_hygiene::test_runtime_and_secret_files_are_git_ignored[data/flagtown.db-journal]`
 - ✅ `phase0/test_repo_hygiene::test_runtime_and_secret_files_are_git_ignored[.gate_state/phase-0.json]`
 - ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[.env.example]`
-- ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[data/personas.v1.json]`
+- ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[data/personas.v2.json]`
 - ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[samples/demo-run/events.jsonl]`
 - ✅ `phase0/test_repo_hygiene::test_files_meant_for_git_are_not_ignored[docs/gates/phase-0.md]`
 - ✅ `phase0/test_repo_hygiene::test_b6_layout_exists[CLAUDE.md]`
@@ -228,6 +230,10 @@ Verdict: PASS → waiting for "proceed"
 - ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[hunger_level-3]`
 - ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[hunger_level-4]`
 - ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[hunger_level-5]`
+- ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[visit_intent-just_browsing]`
+- ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[visit_intent-maybe]`
+- ✅ `phase2/test_personas::test_trait_distributions_are_within_5_points_of_target[visit_intent-ready_to_buy]`
+- ✅ `phase2/test_personas::test_visit_intent_has_the_v2_weights_and_is_independent_of_other_traits`
 - ✅ `phase2/test_personas::test_hindi_is_about_30_and_coffee_about_15_percent`
 - ✅ `phase2/test_personas::test_ages_are_consistent_with_occupations_and_bands`
 - ✅ `phase2/test_personas::test_budget_is_skewed_low_and_drives_price_sensitivity`

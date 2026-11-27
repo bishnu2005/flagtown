@@ -52,7 +52,7 @@ def run_row(
         population_size=10,
         model="test-model",
         temperature=0.7,
-        prompt_version="citizen-v1",
+        prompt_version="citizen-v2",
         prompt_sha256="a05394e17e49" + "0" * 52,
         persona_sha256="b" * 64,
         git_sha="test",

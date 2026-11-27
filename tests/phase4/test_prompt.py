@@ -1,4 +1,4 @@
-"""Gate 4 · the citizen_v1 prompt: identical across variants, no banned words, versioned + hashed (A6)."""
+"""Gate 4 · the citizen-v2 prompt: identical across variants, no banned words, versioned + hashed (A6)."""
 
 from __future__ import annotations
 
@@ -52,8 +52,8 @@ def test_prompt_contains_no_banned_words(variant: str, language: str, banner: st
 
 
 def test_prompt_is_versioned_and_hashed() -> None:
-    assert PROMPT_VERSION == "citizen-v1"
-    assert PROMPT.version == "citizen-v1"
+    assert PROMPT_VERSION == "citizen-v2"
+    assert PROMPT.version == "citizen-v2"
     assert PROMPT.sha256 == hashlib.sha256(PROMPT_PATH.read_bytes()).hexdigest()
     assert len(PROMPT.sha256) == 64
 
@@ -100,13 +100,41 @@ def test_prompt_rendering_is_deterministic() -> None:
     assert PROMPT.messages(person, p) == PROMPT.messages(person, p)
 
 
-def test_budget_is_stated_as_a_hard_limit() -> None:
+def test_budget_is_in_plain_words() -> None:
     for person in PEOPLE[:40]:
         card = persona_card(person)
-        assert (
-            f"You have ₹{person.traits.budget_inr} to spend right now and can't go over that."
-            in (card)
-        )
+        expected = f"You have ₹{person.traits.budget_inr} on you and don't like spending all of it."
+        assert expected in card
+
+
+@pytest.mark.parametrize(
+    ("level", "phrase"),
+    [
+        (1, "You're not really hungry"),
+        (2, "You're not really hungry"),
+        (3, "You could eat a little something"),
+        (4, "You're hungry"),
+        (5, "You're hungry"),
+    ],
+)
+def test_hunger_is_plain_language_with_no_numbers(level: int, phrase: str) -> None:
+    person = next(p for p in PEOPLE if p.traits.hunger_level == level)
+    card = persona_card(person)
+    assert phrase in card
+    assert f"{level}/5" not in card and "level" not in card.lower()
+
+
+@pytest.mark.parametrize(
+    ("intent", "phrase"),
+    [
+        ("just_browsing", "You're just browsing, with no plan to buy anything."),
+        ("maybe", "You might buy something if it catches your eye."),
+        ("ready_to_buy", "You came here meaning to buy something."),
+    ],
+)
+def test_visit_intent_is_described(intent: str, phrase: str) -> None:
+    person = next(p for p in PEOPLE if p.traits.visit_intent == intent)
+    assert phrase in persona_card(person)
 
 
 def test_render_fingerprint_is_stable_and_covers_text_built_in_code(monkeypatch) -> None:

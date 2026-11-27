@@ -85,14 +85,19 @@ def test_a_template_memo_passes_its_own_check() -> None:
 def test_render_puts_the_narrative_in_its_sections() -> None:
     facts = dev_facts()
     narrative = Narrative(
-        verdict="VERDICT-TEXT", why="WHY-TEXT", caveats="CAVEATS-TEXT", next_steps="NEXT-TEXT"
+        verdict="VERDICT-TEXT",
+        why="WHY-TEXT",
+        surprise="SURPRISE-TEXT",
+        caveats="CAVEATS-TEXT",
+        next_steps="NEXT-TEXT",
     )
     markdown = render_memo(facts, narrative)
-    order = [markdown.index(t) for t in ("VERDICT-TEXT", "WHY-TEXT", "CAVEATS-TEXT", "NEXT-TEXT")]
+    texts = ("VERDICT-TEXT", "WHY-TEXT", "SURPRISE-TEXT", "CAVEATS-TEXT", "NEXT-TEXT")
+    order = [markdown.index(t) for t in texts]
     assert order == sorted(order)
 
 
-@pytest.mark.parametrize("field", ["verdict", "why", "caveats", "next_steps"])
+@pytest.mark.parametrize("field", ["verdict", "why", "surprise", "caveats", "next_steps"])
 def test_a_narrative_field_with_an_invented_number_fails_the_whole_memo(field) -> None:
     facts = dev_facts()
     good = template_narrative(facts)

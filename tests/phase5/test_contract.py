@@ -82,7 +82,7 @@ def test_config(client) -> None:
         "menu_language": "stall_menu_language",
     }
     assert body["segments"] == ["budget_students", "slow_network", "hindi_readers"]
-    assert body["prompt"]["version"] == "citizen-v1"
+    assert body["prompt"]["version"] == "citizen-v2"
     assert len(body["prompt"]["sha256"]) == 64 and len(body["prompt"]["render_sha256"]) == 64
     assert body["population"]["default_size"] == 400 and len(body["population"]["sha256"]) == 64
 

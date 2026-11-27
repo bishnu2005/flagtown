@@ -137,6 +137,8 @@ class Guardrail(BaseModel):
 
 class Quality(BaseModel):
     over_budget_carts: dict[str, int | None]
+    budget_repairs: dict[str, int]
+    over_budget_errors: dict[str, int]
 
 
 class FlagsmithResultOut(BaseModel):

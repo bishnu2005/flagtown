@@ -7,7 +7,9 @@ next steps. Then the memo is checked:
   percent form (0.6364 → 63.64 / 63.6 / 64), or a number a citizen quoted. Digits that only
   appear inside an id, a hash or a timestamp don't count;
 - every number in the **whole memo** must appear somewhere in the facts;
-- the narrative may not spell quantities out in words ("twice", "half", "thirty").
+- the narrative may not spell quantities out in words ("twice", "half", "thirty"), may not
+  overclaim ("strongly", "clearly", "proves"…) until Flagsmith calls a winner, and must say
+  "credible intervals" (D-029); the verdict must be ONE sentence.
 A memo that fails is regenerated, at most 2 more times, and the reasons are sent back. After
 that, the narrative falls back to template sentences built from the facts. An LLM error also
 falls back to the template. A brief never fails because the LLM did.
@@ -31,8 +33,8 @@ from flagtown.core.errors import FlagTownError
 
 log = structlog.get_logger("flagtown.mayor")
 
-MAYOR_PROMPT_VERSION = "mayor-v1"
-MAYOR_PROMPT_PATH = Path(__file__).resolve().parents[1] / "agents" / "prompts" / "mayor_v1.md"
+MAYOR_PROMPT_VERSION = "mayor-v2"
+MAYOR_PROMPT_PATH = Path(__file__).resolve().parents[1] / "agents" / "prompts" / "mayor_v2.md"
 MAX_REGENERATIONS = 2
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 THOUSANDS = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?")
@@ -169,18 +171,70 @@ def word_violations(text: str) -> list[str]:
     return found
 
 
+def _plain(text: str) -> str:
+    return re.sub(r"[_\-\s]+", " ", text.lower().replace("à", "a")).strip()
+
+
+def verdict_direction(facts: dict[str, Any]) -> str | None:
+    """The menu the verdict must name: Flagsmith's winner, else the local leader (None on a tie)."""
+    verdict = facts["verdict"]
+    if verdict["status"] in ("treatment_wins", "control_wins"):
+        return verdict["winner"]
+    diff = facts["local"].get("diff_pp")
+    if not diff:
+        return None
+    control, treatment = facts["experiment"]["control"], facts["experiment"]["treatment"]
+    return treatment if diff > 0 else control
+
+
+def direction_missing(verdict_text: str, facts: dict[str, Any]) -> str | None:
+    """The menu a verdict fails to name, if it gives no direction (D-029), else None."""
+    needed = verdict_direction(facts)
+    if needed is None or _plain(needed) in _plain(verdict_text):
+        return None
+    return needed
+
+
+OVERCLAIM = re.compile(
+    r"\b(?:strongly|clearly|decisively|significantly|conclusively|definitively|proves?|proven|"
+    r"dominat\w*|outperform\w*|overwhelming\w*|strong (?:lead|evidence|signal|preference|result)|"
+    r"confidence intervals?)\b",
+    re.IGNORECASE,
+)
+DECIDED = ("treatment_wins", "control_wins")
+
+
+def overclaim_violations(text: str, facts: dict[str, Any]) -> list[str]:
+    """Certainty words the facts don't support (D-029).
+
+    Until Flagsmith's official result calls a winner, the narrative must not say "strongly",
+    "clearly", "proves" and the like. And the intervals are Bayesian *credible* intervals, never
+    "confidence intervals".
+    """
+    found: list[str] = []
+    for match in OVERCLAIM.finditer(text):
+        word = match.group(0).lower()
+        unsupported = (
+            word.startswith("confidence interval") or facts["verdict"]["status"] not in DECIDED
+        )
+        if unsupported and word not in found:
+            found.append(word)
+    return found
+
+
 # ---------------------------------------------------------------------- narrative
 
 
 @dataclass(frozen=True)
 class Narrative:
-    verdict: str
-    why: str
+    verdict: str  # ONE sentence: the direction and its uncertainty
+    why: str  # the two menus contrasted
+    surprise: str  # the single most surprising pattern
     caveats: str
     next_steps: str
 
     def text(self) -> str:
-        return "\n".join((self.verdict, self.why, self.caveats, self.next_steps))
+        return "\n".join((self.verdict, self.why, self.surprise, self.caveats, self.next_steps))
 
 
 class _NarrativeReply(BaseModel):
@@ -188,8 +242,17 @@ class _NarrativeReply(BaseModel):
 
     verdict: str = Field(min_length=1, max_length=600)
     why: str = Field(min_length=1, max_length=1200)
+    surprise: str = Field(min_length=1, max_length=600)
     caveats: str = Field(min_length=1, max_length=800)
     next_steps: str = Field(min_length=1, max_length=600)
+
+
+SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
+
+
+def sentence_count(text: str) -> int:
+    """Sentence ends, not counting decimal points ("63.6%") or a trailing ellipsis."""
+    return len(SENTENCE_END.findall(text.strip())) or 1
 
 
 def _fmt(value: Any, suffix: str = "") -> str:
@@ -204,34 +267,94 @@ def _reasons(rows: list[dict[str, Any]], limit: int = 3) -> str:
     return ", ".join(f"{r['tag']} ({r['count']})" for r in rows[:limit]) or "none recorded"
 
 
-def template_narrative(facts: dict[str, Any]) -> Narrative:
-    """Plain sentences built from the facts: the fallback when the LLM can't be used."""
-    local, verdict = facts["local"], facts["verdict"]
+def rate_cell(conversions: int | None, n: int | None, rate_pct: float | None, min_n: int) -> str:
+    """'c/n (r%)', or 'n=k, too few' when fewer than `min_n` citizens are behind it (D-029)."""
+    if n is None:
+        return "—"
+    if n < min_n:
+        return f"n={n}, too few"
+    return f"{conversions}/{n} ({_fmt(rate_pct, '%')})"
+
+
+def _verdict_sentence(facts: dict[str, Any]) -> str:
+    """One sentence with the direction AND its uncertainty, from the facts (template)."""
+    local, verdict, method = facts["local"], facts["verdict"], facts["method"]
     control, treatment = facts["experiment"]["control"], facts["experiment"]["treatment"]
     a, b = local["variants"][control], local["variants"][treatment]
+    official = facts.get("official") or {}
+    p_official = (official.get("win_probability_pct") or {}).get(treatment)
     status = verdict["status"]
     if status in ("treatment_wins", "control_wins"):
-        p = facts["official"]["win_probability_pct"].get(treatment)
-        first = f"Flagsmith's official result favours {verdict['winner']}" + (
-            f" (probability {treatment} is best: {_fmt(p, '%')})." if p is not None else "."
+        if p_official is not None:
+            return (
+                f"Flagsmith's official result favours {verdict['winner']}: the probability that "
+                f"{treatment} is the better menu is {_fmt(p_official, '%')}, past the "
+                f"{method['decisive_pct']}% needed to call it."
+            )
+        return f"Flagsmith's official result names {verdict['winner']} as the winner."
+    if status == "no_clear_winner":
+        return (
+            f"Flagsmith's official result has no clear winner yet: the probability that "
+            f"{treatment} is better is {_fmt(p_official, '%')}, short of the "
+            f"{method['decisive_pct']}% needed."
         )
-    elif status == "no_clear_winner":
-        first = "Flagsmith's official result shows no clear winner yet."
-    elif status == "official_inconclusive":
-        first = (
-            "Flagsmith's result is recorded, but it has no probability of being best yet, so "
-            "there's no official winner."
+    tail = (
+        "and Flagsmith's result has no probability of being best yet."
+        if status == "official_inconclusive"
+        else "and Flagsmith has no official result yet."
+    )
+    if a["exposures"] == 0 or b["exposures"] == 0:
+        return f"This run has no citizens on one of the menus, so there is no direction to report, {tail}"
+    if a["small"] or b["small"]:
+        left = b["conversions"] * a["exposures"]
+        right = a["conversions"] * b["exposures"]
+        if left == right:
+            direction = "The two menus converted at the same rate here"
+        else:
+            direction = f"{treatment if left > right else control} converted more often here"
+        return (
+            f"{direction} ({b['conversions']} of {b['exposures']} on {treatment}, "
+            f"{a['conversions']} of {a['exposures']} on {control}), but with fewer than "
+            f"{method['min_n']} citizens on a menu that direction is too uncertain to trust, {tail}"
         )
-    else:
-        first = "No official Flagsmith result is recorded for this run yet."
-    if local["diff_pp"] is not None:
-        lean = verdict.get("local_lean")
-        direction = f"leans {lean}" if lean else "shows no clear difference"
-        first += (
-            f" This run's local mirror {direction}: {treatment} converted {_fmt(b['rate_pct'], '%')} "
-            f"against {_fmt(a['rate_pct'], '%')} for {control} (P({treatment} better) "
-            f"{_fmt(local['prob_treatment_better_pct'], '%')})."
+    p_local = local["prob_treatment_better_pct"]
+    if local["diff_pp"] == 0:
+        return (
+            f"Both menus converted at {_fmt(a['rate_pct'], '%')} in this run, so there is no "
+            f"direction (P({treatment} better) {_fmt(p_local, '%')}), {tail}"
         )
+    lead, other = (treatment, control) if local["diff_pp"] > 0 else (control, treatment)
+    lead_rate = local["variants"][lead]["rate_pct"]
+    other_rate = local["variants"][other]["rate_pct"]
+    overlap = "overlap" if local["intervals_overlap"] else "do not overlap"
+    return (
+        f"In this run {lead} converted more often than {other} ({_fmt(lead_rate, '%')} vs "
+        f"{_fmt(other_rate, '%')}), with a {_fmt(p_local, '%')} probability that {treatment} is "
+        f"better and {method['interval_level_pct']}% credible intervals that {overlap}, so it is "
+        f"directional, not proof, {tail}"
+    )
+
+
+def _surprise_sentence(facts: dict[str, Any]) -> str:
+    local = facts["local"]
+    control, treatment = facts["experiment"]["control"], facts["experiment"]["treatment"]
+    found = local.get("surprise")
+    if found:
+        c, d = found["counts"], found["decided"]
+        return (
+            f"{found['tag']} came up {c[control]} times among the {d[control]} citizens who saw "
+            f"{control}, against {c[treatment]} times among the {d[treatment]} who saw {treatment}."
+        )
+    believers = local["combo_cheaper_beliefs"]["total"]
+    if believers:
+        return f"{believers} citizens believed the combo was cheaper than its parts."
+    return "Nothing in particular stood out between the two menus in this run."
+
+
+def template_narrative(facts: dict[str, Any]) -> Narrative:
+    """Plain sentences built from the facts: the fallback when the LLM can't be used."""
+    local = facts["local"]
+    control, treatment = facts["experiment"]["control"], facts["experiment"]["treatment"]
     why = (
         f"Citizens who saw {control} most often cited {_reasons(local['top_reasons'][control])}; "
         f"those who saw {treatment} cited {_reasons(local['top_reasons'][treatment])}. "
@@ -248,19 +371,22 @@ def template_narrative(facts: dict[str, Any]) -> Narrative:
     next_steps = (
         "Each proposed action below waits for a human to approve it, and nothing runs until then."
     )
-    return Narrative(first, why, caveats, next_steps)
+    return Narrative(_verdict_sentence(facts), why, _surprise_sentence(facts), caveats, next_steps)
 
 
 # ---------------------------------------------------------------------- the template
 
 
-def _variant_row(name: str, block: dict[str, Any]) -> str:
-    interval = block.get("interval_pct")
-    shown = f"{_fmt(interval[0], '%')}–{_fmt(interval[1], '%')}" if interval else "—"
+def _variant_row(name: str, block: dict[str, Any], min_n: int) -> str:
+    if block["exposures"] < min_n:
+        rate, shown = f"n={block['exposures']}, too few", "—"
+    else:
+        interval = block.get("interval_pct")
+        rate = _fmt(block.get("rate_pct"), "%")
+        shown = f"{_fmt(interval[0], '%')}–{_fmt(interval[1], '%')}" if interval else "—"
     return (
-        f"| {name} | {block['exposures']} | {block['conversions']} | "
-        f"{_fmt(block.get('rate_pct'), '%')} | {shown} | {_fmt(block.get('avg_cart_value_inr'))} | "
-        f"{block.get('errors', '—')} |"
+        f"| {name} | {block['exposures']} | {block['conversions']} | {rate} | {shown} | "
+        f"{_fmt(block.get('avg_cart_value_inr'))} | {block.get('errors', '—')} |"
     )
 
 
@@ -268,6 +394,7 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
     run, experiment, local = facts["run"], facts["experiment"], facts["local"]
     control, treatment = experiment["control"], experiment["treatment"]
     method = facts["method"]
+    min_n = method["min_n"]
     lines = [
         f"# Mayor's memo · {experiment['name']} · `{run['run_id']}`",
         "",
@@ -286,7 +413,7 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
         f"- Flag `{experiment['flag']}`: {control} (control) vs {treatment} · metric "
         f"`{experiment['metric_event']}` (occurrence, higher is better) · split {experiment['split']}",
         f"- Citizens: model `{run['model']}`, prompt `{run['prompt_version']}` "
-        f"(sha256 `{run['prompt_sha12']}…`), personas sha256 `{run['persona_sha12']}…`",
+        f"({method['hash']} `{run['prompt_sha12']}…`), personas {method['hash']} `{run['persona_sha12']}…`",
         f"- Ran {run['started_at']} → {run['ended_at']} (UTC)",
         "",
         "## Results",
@@ -316,11 +443,15 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
             "|---|---|---|---|---|",
         ]
         for name, block in official["variants"].items():
+            n = block.get("exposures")
             interval = block.get("interval_pct")
-            shown = f"{_fmt(interval[0], '%')}–{_fmt(interval[1], '%')}" if interval else "—"
+            if n is not None and n < min_n:
+                rate, shown = f"n={n}, too few", "—"
+            else:
+                rate = _fmt(block["rate_pct"], "%")
+                shown = f"{_fmt(interval[0], '%')}–{_fmt(interval[1], '%')}" if interval else "—"
             lines.append(
-                f"| {name} | {_fmt(block['exposures'])} | {_fmt(block['conversions'])} | "
-                f"{_fmt(block['rate_pct'], '%')} | {shown} |"
+                f"| {name} | {_fmt(n)} | {_fmt(block['conversions'])} | {rate} | {shown} |"
             )
         if official["win_probability_pct"]:
             shown = ", ".join(
@@ -331,24 +462,29 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
     lines += [
         "### Local mirror (this run only)",
         "",
-        f"| Variant | Exposures | Conversions | Rate | {method['interval_level_pct']}% interval "
-        f"({method['interval']}) | Avg cart ₹ | Errors |",
+        f"| Variant | Exposures | Conversions | Rate | {method['interval_level_pct']}% credible "
+        f"interval ({method['interval']}) | Avg cart ₹ | Errors |",
         "|---|---|---|---|---|---|---|",
-        _variant_row(control, local["variants"][control]),
-        _variant_row(treatment, local["variants"][treatment]),
+        _variant_row(control, local["variants"][control], min_n),
+        _variant_row(treatment, local["variants"][treatment], min_n),
         "",
     ]
-    if local["diff_pp"] is not None:
+    small = local["variants"][control]["small"] or local["variants"][treatment]["small"]
+    detail = ""
+    if local["diff_pp"] is not None and not small:
         sign = "+" if local["diff_pp"] >= 0 else "−"
-        lines += [
+        detail = (
             f"{treatment} − {control}: {sign}{_fmt(abs(local['diff_pp']))} points · "
             f"P({treatment} converts better) {_fmt(local['prob_treatment_better_pct'], '%')} "
             f"(local mirror, {method['prior']} prior). "
-            f"Totals: {local['totals']['citizens']} citizens, {local['totals']['excluded']} excluded, "
-            f"{local['totals']['errors']} errors (errors never become decisions).",
-            "",
-        ]
+        )
+    elif local["diff_pp"] is not None:
+        detail = f"Fewer than {min_n} citizens on a menu, so no difference is shown. "
+    totals = local["totals"]
     lines += [
+        f"{detail}Totals: {totals['citizens']} citizens, {totals['excluded']} excluded, "
+        f"{totals['errors']} errors (errors never become decisions).",
+        "",
         "## By segment",
         "",
         f"| Segment | {control} | {treatment} |",
@@ -356,33 +492,51 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
     ]
     for name, block in local["segments"].items():
         cells = [
-            f"{block[v]['conversions']}/{block[v]['exposures']} ({_fmt(block[v]['rate_pct'], '%')})"
+            rate_cell(block[v]["conversions"], block[v]["exposures"], block[v]["rate_pct"], min_n)
             for v in (control, treatment)
         ]
         lines.append(f"| {name} | {cells[0]} | {cells[1]} |")
-    lines += ["", "## Why", "", narrative.why, ""]
+    lines += ["", "## Why", "", narrative.why, "", f"**Most surprising:** {narrative.surprise}", ""]
     for v in (control, treatment):
         lines.append(f"- Top reasons, {v}: {_reasons(local['top_reasons'][v], 5)}")
     lines.append("")
     for v in (control, treatment):
         for quote in facts["quotes"][v]:
+            label = (
+                " ⚠️ false price claim: the combo costs the same as its parts"
+                if quote.get("false_price_claim")
+                else ""
+            )
             lines.append(
                 f"> “{quote['final_thought']}” — {quote['name']} ({quote['citizen_id']}, saw {v}, "
-                f"{quote['decision']}; {', '.join(quote['reason_tags'])})"
+                f"{quote['decision']}; {', '.join(quote['reason_tags'])}){label}"
             )
             lines.append(">")
     if lines[-1] == ">":
         lines.pop()
     pushy = local["guardrail"]["felt_pushy_pct"]
-    over = local["quality"]["over_budget_carts"]
+    decided = local["guardrail"]["decided"]
+    quality = local["quality"]
+    believers = local["combo_cheaper_beliefs"]
+
+    def pushy_cell(v: str) -> str:
+        n = decided[v]
+        return f"n={n}, too few" if n < min_n else _fmt(pushy[v], "%")
+
     lines += [
         "",
         "## Guardrail",
         "",
-        f"- `felt_pushy` among decided citizens: {control} {_fmt(pushy[control], '%')} · "
-        f"{treatment} {_fmt(pushy[treatment], '%')}",
-        f"- Carts over the citizen's own budget (counted, never corrected): {control} "
-        f"{_fmt(over[control])} · {treatment} {_fmt(over[treatment])}",
+        f"- `felt_pushy` among decided citizens: {control} {pushy_cell(control)} · "
+        f"{treatment} {pushy_cell(treatment)}",
+        f"- Budget: {control} {quality['budget_repairs'][control]} repaired once, "
+        f"{quality['over_budget_errors'][control]} still over · {treatment} "
+        f"{quality['budget_repairs'][treatment]} repaired once, "
+        f"{quality['over_budget_errors'][treatment]} still over (over-budget carts are errors, "
+        "never decisions)",
+        f"- {believers['total']} citizens believed the combo was cheaper; it costs the same as "
+        f"its parts ({control} {believers['by_variant'][control]}, {treatment} "
+        f"{believers['by_variant'][treatment]}).",
         "",
         "## Caveats",
         "",
@@ -404,7 +558,8 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
         lines += [
             "",
             "Approve with `flagtown mayor approve <id> --by <your name>` (it asks you to type the "
-            "environment name) or `POST /api/mayor/proposals/<id>/approve`, then run it with "
+            'environment name, and "production" for anything that reaches Production) or '
+            "`POST /api/mayor/proposals/<id>/approve`, then run it with "
             "`flagtown mayor execute <id>` (add `--dry-run` to preview).",
         ]
     mayor = facts.get("mayor") or {}
@@ -418,9 +573,6 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
             "above comes from the facts and is checked.*",
         ]
     return "\n".join(lines).rstrip("\n") + "\n"
-
-
-# ---------------------------------------------------------------------- the LLM writer
 
 
 @dataclass(frozen=True)
@@ -505,11 +657,28 @@ class MemoWriter:
                     if number not in bad_numbers:
                         bad_numbers.append(number)
                 bad_words = word_violations(narrative.text())
-                if not bad_numbers and not bad_words:
+                long_verdict = sentence_count(narrative.verdict) > 1
+                overclaims = overclaim_violations(narrative.text(), facts)
+                no_direction = direction_missing(narrative.verdict, facts)
+                problems = (bad_numbers, bad_words, long_verdict, overclaims, no_direction)
+                if not any(problems):
                     return MemoDraft(markdown, narrative, "llm", model, attempt, rejections, tokens)
                 problem = (
                     (f"numbers not in FACTS: {', '.join(bad_numbers)}. " if bad_numbers else "")
-                    + (f"quantities in words: {', '.join(bad_words)}." if bad_words else "")
+                    + (f"quantities in words: {', '.join(bad_words)}. " if bad_words else "")
+                    + ("the verdict must be ONE sentence. " if long_verdict else "")
+                    + (
+                        f"words the facts don't support: {', '.join(overclaims)} (Flagsmith has "
+                        "not called a winner; and say 'credible intervals')."
+                        if overclaims
+                        else ""
+                    )
+                    + (
+                        " the verdict must name which menu converted more (FACTS.local.diff_pp) "
+                        "or Flagsmith's winner, as well as how uncertain that is."
+                        if no_direction
+                        else ""
+                    )
                 ).strip()
                 rejections.append({"attempt": attempt, "reason": problem})
             log.info("mayor.memo_rejected", attempt=attempt, reason=rejections[-1]["reason"][:200])

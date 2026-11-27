@@ -6,7 +6,9 @@ The LLM endpoint is respx-mocked, so no tokens are spent. Errors never become de
 from __future__ import annotations
 
 import asyncio
+import itertools
 import json
+import re
 
 import httpx
 import pytest
@@ -129,13 +131,21 @@ def test_live_mode_with_the_mock_provider_is_refused_outside_development(setting
 
 @respx.mock
 def test_an_llm_run_records_server_side_cart_values_and_metadata(settings) -> None:
-    replies = [
-        dict(GOOD, items=["cutting_chai", "samosa", "pizza"]),
-        dict(GOOD, decision="leave", items=[], reason_tags=["no_time"]),
-    ]
-    respx.post(f"{LLM_URL}/chat/completions").mock(
-        side_effect=[completion(replies[i % 2], total=500) for i in range(10)]
-    )
+    calls = itertools.count()
+
+    def reply(request):
+        # alternate add / leave as before; an add picks a cart the citizen can afford (D-028),
+        # always with the unknown "pizza" that must be dropped
+        card = json.loads(request.content)["messages"][1]["content"]
+        budget = int(re.search(r"You have ₹(\d+) on you", card).group(1))
+        if next(calls) % 2 or budget < 15:
+            return completion(
+                dict(GOOD, decision="leave", items=[], reason_tags=["no_time"]), total=500
+            )
+        items = ["cutting_chai", "samosa", "pizza"] if budget >= 30 else ["cutting_chai", "pizza"]
+        return completion(dict(GOOD, items=items), total=500)
+
+    respx.post(f"{LLM_URL}/chat/completions").mock(side_effect=reply)
     manager = RunManager(
         settings,
         repo=Repo(make_engine(settings.database_url)),

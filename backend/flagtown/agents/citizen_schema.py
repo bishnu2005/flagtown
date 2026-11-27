@@ -1,7 +1,7 @@
 """The citizen's decision (B11): strict schema, result wrapper, and the Decider interface.
 
 Phase 3 uses the mock decider (agents/mock.py). Phase 4 adds the LLM decider, with the
-`citizen_v1` prompt, repair and retries. Both return a `DecisionResult` that holds a validated
+`citizen-v2` prompt, repair and retries. Both return a `DecisionResult` that holds a validated
 `CitizenDecision`. A failure raises `DecisionError`, and the engine records it as an error,
 never as a decision.
 """
@@ -70,10 +70,17 @@ class DecisionResult:
     latency_ms: int
     usage: dict[str, Any] | None = None
     attempts: int = 1
+    repairs: dict[str, int] | None = None  # {"json", "items", "budget"}: repair messages sent
 
 
 class DecisionError(FlagTownError):
     code = "decision_failed"
+
+
+class OverBudgetError(DecisionError):
+    """The cart still costs more than the citizen has, after the one neutral repair (D-028)."""
+
+    code = "over_budget"
 
 
 class Decider(Protocol):

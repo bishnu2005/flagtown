@@ -1,4 +1,4 @@
-"""The citizen_v1 prompt (B11): load, hash, and render it for one person and one page.
+"""The citizen-v2 prompt (B11, D-028): load, hash, and render it for one person and one page.
 
 Integrity (A6):
 - The system prompt and the user template are the same for every variant. Only the page
@@ -22,8 +22,8 @@ from flagtown.core.scenario import RenderedPage, Scenario
 from flagtown.personas.schema import Persona
 from flagtown.stall.catalog import CATALOG
 
-PROMPT_VERSION = "citizen-v1"
-PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "citizen_v1.md"
+PROMPT_VERSION = "citizen-v2"
+PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "citizen_v2.md"
 
 OCCUPATION = {
     "student": "student",
@@ -42,12 +42,19 @@ SENSITIVITY = {
     "medium": "You're fairly careful with money.",
     "high": "You watch every rupee.",
 }
+# Plain language with no scale words, so the model can't over-read a level: 1–2 "not really
+# hungry", 3 "could eat a little", 4–5 "hungry" (D-028).
 HUNGER = {
-    1: "not hungry at all",
-    2: "a little peckish",
-    3: "moderately hungry",
-    4: "quite hungry",
-    5: "very hungry",
+    1: "You're not really hungry",
+    2: "You're not really hungry",
+    3: "You could eat a little something",
+    4: "You're hungry",
+    5: "You're hungry",
+}
+INTENT = {
+    "just_browsing": "You're just browsing, with no plan to buy anything.",
+    "maybe": "You might buy something if it catches your eye.",
+    "ready_to_buy": "You came here meaning to buy something.",
 }
 TIME = {
     "low": "you're in no hurry",
@@ -90,9 +97,10 @@ def persona_card(person: Persona) -> str:
     return "\n".join(
         [
             f"You are {person.name}, {article} {t.age}-year-old {OCCUPATION[t.occupation]}.",
-            f"You have ₹{t.budget_inr} to spend right now and can't go over that. "
+            f"You have ₹{t.budget_inr} on you and don't like spending all of it. "
             f"{SENSITIVITY[t.price_sensitivity]}",
-            f"You are {HUNGER[t.hunger_level]}, and {TIME[t.time_pressure]}. {DECIDING[t.decision_style]}",
+            f"{HUNGER[t.hunger_level]}, and {TIME[t.time_pressure]}. {DECIDING[t.decision_style]}",
+            INTENT[t.visit_intent],
             f"You're using {DEVICE[t.device]} on {NETWORK[t.network]}.",
             f"You read {'Hindi' if t.preferred_language == 'hi' else 'English'} most comfortably. "
             f"You eat {DIET[t.diet]}, and {TEA[t.tea_preference]}.",

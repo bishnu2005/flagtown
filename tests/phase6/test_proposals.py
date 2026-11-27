@@ -80,13 +80,34 @@ def test_followup_variants_come_from_the_top_leave_reasons() -> None:
     followup = build_proposals(facts, env_key=key, project_id=56798)[0]
     assert followup.kind == "create_followup_flag"
     displays = [c.display for c in followup.commands]
-    assert displays[0].startswith("flagsmith feature create stall_followup_over_budget ")
+    assert displays[0].startswith("flagsmith feature create stall_menu_layout_v2 ")
     assert displays[1:] == [
-        f"flagsmith feature variant add stall_followup_over_budget --key {k} --value {k} "
+        f"flagsmith feature variant add stall_menu_layout_v2 --key {k} --value {k} "
         "--weight 0 --project 56798"
         for k in ("budget_pick", "lite_menu", "soft_highlight")
     ]
-    assert "over_budget (5), slow_page (3), felt_pushy (2)" in followup.rationale
+    # each variant is tied to the leave reason it answers, with that reason's count
+    for key_, tag, n in (
+        ("budget_pick", "over_budget", 5),
+        ("lite_menu", "slow_page", 3),
+        ("soft_highlight", "felt_pushy", 2),
+    ):
+        assert f"{key_} answers {tag} ({n} citizens left giving it)" in followup.rationale
+        assert f"{key_} for {tag}" in displays[0]  # and in the flag's own description
+
+
+def test_the_followup_flag_is_project_wide_medium_risk_and_needs_production_typed() -> None:
+    from flagtown.mayor.proposals import PROJECT_WIDE, needs_production_confirmation
+
+    followup = next(
+        d for d in build_proposals(dev_facts(), env_key=key) if d.kind == "create_followup_flag"
+    )
+    assert followup.environment == PROJECT_WIDE == "project (all environments, created off)"
+    assert followup.risk == "medium"
+    assert "Production included" in followup.rationale
+    assert needs_production_confirmation(followup.kind, followup.environment)
+    assert needs_production_confirmation("set_winner_value", "production")
+    assert not needs_production_confirmation("toggle_flag", "development")
 
 
 def test_no_followup_with_fewer_than_two_known_leave_reasons() -> None:

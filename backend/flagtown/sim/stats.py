@@ -6,8 +6,15 @@ Definitions (they mirror what Flagsmith counts):
 - conversions: decisions to add to cart. conversion_rate = conversions / exposures.
 - errors: enrolled citizens whose decision failed. They're never turned into decisions.
 - excluded: citizens Flagsmith didn't enrol (no variant).
-- quality.over_budget_carts (D-024): conversions whose cart costs more than the citizen's own
-  budget. They're counted, never corrected; it's a data-quality figure for LLM citizens.
+- quality (per variant, data quality of LLM citizens):
+  - over_budget_carts (D-024): conversions whose cart costs more than the citizen's budget.
+    Since D-028 a final decision can't be over budget, so this only shows up in older data.
+  - budget_repairs (D-028): citizens who needed the one neutral "that cart costs ₹X but you
+    only have ₹Y" repair.
+  - over_budget_errors (D-028): citizens still over budget after it. These are errors, never
+    decisions.
+- Confidence is stored with every decision but used nowhere here: the model's self-reported
+  confidence is uninformative (D-028).
 """
 
 from __future__ import annotations
@@ -54,6 +61,7 @@ class Outcome:
     prompt_version: str | None = None
     prompt_sha256: str | None = None
     usage: dict[str, Any] | None = None
+    repairs: dict[str, int] | None = None  # repair messages the decider needed (D-028)
     created_at: str | None = None
 
     @property
@@ -127,5 +135,18 @@ def compute_stats(
         },
         "top_reasons": top_reasons,
         "guardrail": {"felt_pushy_rate": pushy},
-        "quality": {"over_budget_carts": {v: _over_budget(rows, v, budgets) for v in variants}},
+        "quality": {
+            "over_budget_carts": {v: _over_budget(rows, v, budgets) for v in variants},
+            "budget_repairs": {
+                v: sum(r.variant == v and (r.repairs or {}).get("budget", 0) > 0 for r in rows)
+                for v in variants
+            },
+            "over_budget_errors": {
+                v: sum(
+                    r.variant == v and r.status == "error" and r.error_stage == "over_budget"
+                    for r in rows
+                )
+                for v in variants
+            },
+        },
     }
