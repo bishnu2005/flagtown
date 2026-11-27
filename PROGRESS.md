@@ -1,11 +1,11 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 18:29 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 20:56 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
 |---|---|---|---|---|---|---|
 | 0 | Scaffold and gate machinery | MUST | passed | Fri 27 Nov 19:30 IST | Fri 27 Nov 18:29 IST | [phase-0](docs/gates/phase-0.md) |
-| 1 | Flagsmith connection | MUST | todo | Fri 27 Nov 22:00 IST | — | — |
+| 1 | Flagsmith connection | MUST | passed | Fri 27 Nov 22:00 IST | Fri 27 Nov 20:55 IST | [phase-1](docs/gates/phase-1.md) |
 | 2 | Citizens and menu | MUST | todo | Fri 27 Nov 23:59 IST | — | — |
 | 3 | Simulation engine (offline) | MUST | todo | Sat 28 Nov 01:00 IST | — | — |
 | 4 | Real citizens (LLM) | MUST | todo | Sat 28 Nov 11:30 IST | — | — |
@@ -20,21 +20,35 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 18:29 IST
 |---|---|---|---|
 | MT-01 | Register for Toggle Wars on wemakedevs.org | todo | Steps given 17:16 IST (https://www.wemakedevs.org/hackathons/flagsmith); waiting for `done MT-01`. Not a Gate 0 check, but needed before submission |
 | MT-02 | Public GitHub repo `flagtown` (MIT), cloned, `origin` confirmed | done | Created by the user; verified public + empty, `origin` = https://github.com/bishnu2005/flagtown.git, first commit pushed 17:26 IST; its message was rewritten without the AI co-author line and force-pushed at the user's request (now 1878c50, D-011) |
-| MT-03 | Flagsmith sign-up → organisation → project FlagTown; envs Development, Production, Calibration | todo | Phase 1 |
-| MT-04 | Server-side SDK key per environment → `.env` | todo | Phase 1 (Development first). Check: `make doctor` |
-| MT-05 | Admin API key → `FLAGSMITH_ADMIN_API_KEY`; note project ID | todo | Phase 1. Check: `make doctor` |
-| MT-06 | Create the 3 flags from B8 with labelled variations | todo | Phase 1 |
-| MT-07 | Enable Flagsmith Managed Warehouse per environment | todo | Phase 1 (Development first) |
-| MT-08 | Create metric `add_to_cart` (occurrence, higher is better) | todo | Phase 1 |
-| MT-09 | Create 3 segments + `stall_menu_language` override (`hi`) | todo | Phase 1 |
-| MT-10 | Create + launch experiment `Combo-first menu` | todo | Development: Phase 1 · Production: Phase 7 · Calibration: Phase 8 |
-| MT-11 | LLM API key (Groq or OpenRouter) → `.env` | todo | Phase 1. Check: `make doctor` |
-| MT-12 | Install + authenticate the Flagsmith CLI | in progress | Installed 2026-11-27 (v2.0.0, D-002/D-004). Auth (`flagsmith login`) happens in Phase 1 |
-| MT-13 | Screenshots of Flagsmith panels → `docs/screenshots/` | todo | When asked (Phases 1, 7, 9) |
+| MT-03 | Flagsmith sign-up → organisation → project FlagTown; envs Development, Production, Calibration | done | project 56798 in organisation Maksad; Development, Production, Calibration |
+| MT-04 | Server-side SDK key per environment → `.env` | done (Development) | Production/Calibration keys due by Phases 7/8 |
+| MT-05 | Admin API key → `FLAGSMITH_ADMIN_API_KEY`; note project ID | done | admin key + FLAGSMITH_PROJECT_ID=56798 |
+| MT-06 | Create the 3 flags from B8 with labelled variations | done (Development) | `flagtown provision` (D-013) |
+| MT-07 | Enable Flagsmith Managed Warehouse per environment | done (Development) | Production/Calibration still to enable |
+| MT-08 | Create metric `add_to_cart` (occurrence, higher is better) | done (Development) | `flagtown provision` |
+| MT-09 | Create 3 segments + `stall_menu_language` override (`hi`) | done (Development) | `flagtown provision` |
+| MT-10 | Create + launch experiment `Combo-first menu` | in progress | Development running (id 1447); Production Phase 7, Calibration Phase 8 |
+| MT-11 | LLM API key (Groq or OpenRouter) → `.env` | done | Groq; model qwen/qwen3.8-27b (D-019); 2nd key for failover in Phase 4 |
+| MT-12 | Install + authenticate the Flagsmith CLI | done | CLI v2.0.0, authenticated with the admin key |
+| MT-13 | Screenshots of Flagsmith panels → `docs/screenshots/` | in progress | docs/screenshots/phase1-dev-exposures.webp |
 | MT-14 | End the Production experiment once the result settles | todo | Phase 9 |
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-27 20:55 IST — Phase 1 passed
+- Built: gateway Protocol, SdkGateway, FakeGateway, registry (flush+close on shutdown); Admin API client; CLI runner; `doctor --env` live checks; `flagtown provision` (Development created through the Flagsmith CLI); LLM ping.
+- Gate: 146/146 automated · live: pass (smoke + doctor all ✅) · human: H1 ✓ (7 users enrolled, screenshot saved)
+- Decisions: D-012 … D-019
+- Problems / fixes: the CLI needed `--yes` for flag updates; the SDK dropped events in bursts with buffer 1, so each event is now delivered before the next (D-016); the user had a second empty organisation open in the dashboard.
+- Next: Phase 2 — Citizens and menu (type "proceed").
+
+### 2026-11-27 19:03 IST — Phase 1 in progress
+- Built: `FlagsmithGateway` Protocol + `SdkGateway` (SDK 6.7.0, remote eval, events on, `to_thread`) + `FakeGateway` (sha256 50/50, exposure dedupe, conversion-after-exposure) + `GatewayRegistry` (flush+close on shutdown); Admin API client; Flagsmith CLI runner; `doctor --env` live checks; `flagtown provision` (CLI-driven setup, D-013); LLM ping.
+- Gate: not run yet: 31 offline Phase 1 tests pass locally (145 with Phase 0); live checks wait on the manual tasks.
+- Decisions: D-012 (Experimentation facts: variation key = label, `control` reserved, API actions), D-013 (provision through the CLI), D-014 (doctor checks), D-015 (gateway design, Groq)
+- Problems / fixes: B3's "control label a_la_carte" conflicts with Flagsmith reserving `control` for the flag's own value. The docs win; variants are named by flag value (D-012).
+- Next: user does MT-03/04/05/07/11/12 → `flagtown provision --env development` (project-wide flags/segments approved 19:05 IST, D-013) → `make gate P=1` → H1 Exposures screenshot.
+
 ### 2026-11-27 18:29 IST — Phase 0 passed
 - Built: everything in the 17:12 entry below. Also: the GitHub repo is live (`origin`, `main` pushed), and commits carry no AI co-author line (the first one was rewritten to `1878c50` with the user's OK).
 - Gate: 114/114 automated · live: N.A. (none in Phase 0) · human: H1 ✓ (report: docs/gates/phase-0.md)

@@ -96,3 +96,89 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
 - **Decision:** Commits carry no AI attribution line. AI use is disclosed in `docs/AI_TOOLS.md` (B2). With the user's explicit approval in chat (an exception to A5's no-force-push rule, for this one commit only), the first commit's **message** was rewritten (`6544591` → `1878c50`, identical files) and pushed with `--force-with-lease=main:6544591`. Gate tags are created with `git tag -a phase-N-passed -m "..."`, so `git push --follow-tags` really pushes them.
 - **Why:** It's the user's choice for the repo's contributor list, and it keeps the A2 tag step doing what it's meant to do.
 - **Consequences:** No more history rewrites unless the user asks again. The phase tags show up on GitHub.
+
+## D-012 Flagsmith Experimentation facts, from the docs and Flagsmith's source — 2026-11-27 19:02 IST
+- **Context:** A4 says verify everything. Read on 2026-11-27: the docs pages `experimentation/*` (including Flagsmith's own "Set up an experiment with a coding agent" prompt), `management-api/authentication` and `segment-rule-operators`; Flagsmith's source (`api/environments/urls.py`, `api/experimentation/views.py`, `api/features/multivariate/serializers.py`); and the installed SDK 6.7.0 source.
+- **Findings:**
+  - **Variation keys:** a variation's dashboard "label" is its **`key`** in the API/CLI. "Every variation needs a key: one without a key records no exposures." Also, "`control` is reserved for the flag's own value", so our control's Flagsmith key is `control`, not `a_la_carte` as B3 had it. The docs win (A4). FlagTown names variants by the flag **value** (`a_la_carte` / `combo_first`) and stores Flagsmith's key next to it (`variant_key`).
+  - **Warehouse:** Environment Settings › Warehouse › Flagsmith › Enable. It shows "Pending Connection" until the first event is processed, which can take up to a few hours. It has to exist before an experiment can be created.
+  - **Metrics:** defined per environment, with `aggregation: occurrence` and `direction: up`. The event name must match exactly, and is case-sensitive.
+  - **Experiments:**
+    - Created through a 4-step wizard, or `POST environments/<key>/experiments/`.
+    - Actions: `start`, `pause`, `complete` (which chooses control, a variant or off, and that choice becomes the environment default), `rollout` (PATCH), `exposures` (+ `exposures/refresh`) and `results` (+ `results/refresh`, rate-limited).
+    - The flag is locked while the experiment runs.
+  - **Results:** a variation shows "Collecting data" until it has 50 or more identities (and, for occurrence metrics, 5 or more conversions). The **Exposures** panel charts enrolment counts per variation; it doesn't list identities.
+  - **Admin API:** auth header `Authorization: Api-Key <key>`, created under Organisation Settings → **API Access** → Create API Key. Base URL `https://api.flagsmith.com/`. Environments are listed with `environments/?project=<id>`, and per-environment routes use the environment's **client-side** key.
+  - **SDK:** `get_identity_segments` needs local evaluation. The default SDK URL is `https://edge.api.flagsmith.com/api/v1/`.
+- **Consequences:**
+  - B15: official results come from `experiments/<id>/results/` (`source: "flagsmith_api"`). `set_winner_value` maps to the documented `complete` action, which ends the experiment and sets the winner in one call. Both still wait for human approval.
+  - H1 (Gate 1) can only show counts, so the smoke test saves its 3 identifiers to `docs/gates/phase-1-smoke.json` for matching.
+  - 400 citizens clear the 50-per-variation floor easily.
+
+## D-013 Development setup through the Flagsmith CLI (`flagtown provision`) — 2026-11-27 19:02 IST
+- **Context:** MT-06, MT-08, MT-09 and MT-10 were dashboard tasks. Flagsmith's own coding-agent guide does them with the CLI, and at 18:50 the user chose "Me, via the Flagsmith CLI".
+- **Decision:** `uv run flagtown provision --env <env> [--dry-run]` reads the current state, then runs only the missing steps, echoing each exact command:
+  - `feature create`, then `feature variant add --key combo_first --weight 0`
+  - `segment create --rules` (two-level rule tree; operators `EQUAL`, `LESS_THAN_INCLUSIVE`, `IN`)
+  - `flag update stall_menu_language --segment hindi_readers --value hi --enable` (this environment only)
+  - `flagsmith api … experiment-metrics/`, then `… experiments/` and `…/start/`
+
+  Production refuses to run without `--confirm-environment production` **and** the user's typed approval in chat (A5). Features and segments are project-wide, so they also appear in Production and Calibration with their defaults. The user is asked about that explicitly before the first real run.
+- **Why:** It's faster, it can be repeated exactly for Production (Phase 7) and Calibration (Phase 8), and it puts the CLI to real work (Track 02).
+- **Consequences:** The user's manual tasks are now MT-03, 04, 05, 07, 11 and 12. Every command that ran gets logged in `docs/MANUAL_SETUP.md`.
+- **Approval, 2026-11-27 19:05 IST:** the user replied "Yes, provision" in chat. That approves creating the project-wide flags and segments, accepting their default states in Production and Calibration (`stall_menu_layout` on as `a_la_carte`, banner off, language `en`). It doesn't cover any Production experiment, metric or override. Those still need typed approval in Phase 7.
+
+## D-014 What `doctor --env` checks, and how — 2026-11-27 19:02 IST
+- **Decision:** `doctor --env development` checks, in order:
+  - keys and CLI login
+  - the project and environment
+  - the three flags, including that every variation has a key
+  - the segments, the metric, the running experiment and the warehouse
+  - that the server key belongs to this environment (the environment document's `api_key` must equal the Admin API's)
+  - the environment defaults
+  - segment membership for 3 boundary test identities (budget 40 is in `budget_students`, 41 is not)
+  - the Hindi override
+  - an LLM ping (`GET /models`, which must contain `LLM_MODEL`)
+
+  Segment membership comes from **Flagsmith's own engine**, through a separate local-evaluation client with events off. The experiment client stays remote-only (B8). The override check uses transient identities. None of the probes record an exposure or an event.
+- **Why:** "segments evaluate correctly for 3 test identities" needs Flagsmith's answer, not ours, and `get_identity_segments` only works with local evaluation.
+- **Consequences:** The doctor exits 1 on any ❌ and names the fix. A warehouse that exists but still shows "pending" counts as ✅, because Flagsmith processes the first event on its own schedule.
+
+## D-015 Gateway design — 2026-11-27 19:02 IST
+- **Decision:** The `FlagsmithGateway` Protocol has async methods named after the SDK's: `get_identity_flags`, `get_experiment_flag`, `track_event`, `get_environment_flags`, `flush` and `close`.
+  - `SdkGateway` runs each SDK call through `asyncio.to_thread`. `get_experiment_flag` carries the traits (D-003), so a single call both sets the traits and records the exposure. `get_identity_flags` reads the language and banner without recording an exposure.
+  - The SDK's four skip reasons (not found, disabled, not in a running experiment, no variant), plus "unknown value", become `citizen.excluded` reasons.
+  - `GatewayRegistry` keeps one client per environment. On app shutdown it flushes and then closes each one.
+  - `FakeGateway` buckets with sha256, keeps the first exposure per identity, counts a conversion only after an exposure, and mirrors the Hindi override.
+- **Why:** The engine can be tested offline against exactly the behaviour the real SDK has.
+- **LLM provider:** Groq, the user's choice at 18:50. The model gets picked from Groq's live `GET /models` list once the key is in, and is recorded here.
+
+## D-016 No dropped events: deliver each event before the next — 2026-11-27 19:45 IST
+- **Context:** The first live smoke run logged `Event buffer was full: dropped the 4 oldest events`. The SDK's `max_buffer_items` (`FLAGSMITH_EVENTS_MAX_BUFFER=1`, B7) is a **hard cap**: an event that arrives while the previous batch is still being posted pushes the oldest one out, and it's lost. Flagsmith's docs recommend 1 for slow scripts, but our bursts are faster than that.
+- **Decision:** `SdkGateway` wraps each event-producing call (`get_experiment_flag`, `track_event`) in a lock, then waits on `flush_events()` before the next event can be tracked. The B7 value stays at 1, so no spec or test changed. A new offline test pins the order (call → flush → call → flush).
+- **Why:** A lost exposure or conversion would bias the experiment silently. That's worse than a few hundred milliseconds per event.
+- **Consequences:** Flagsmith calls happen one at a time within an environment. That's fine, because the LLM (30 RPM) is the bottleneck, not Flagsmith. The live smoke run with this fix delivered all 6 events with no SDK warnings.
+
+## D-017 LLM budget, key failover and provider fallback (to build in Phase 4) — 2026-11-27 19:55 IST
+- **Context:** The user doesn't want a free-tier limit to kill a run. They plan to supply several Groq keys (theirs plus a teammate's), and possibly a Gemini key.
+- **Decision (Phase 4):**
+  1. Every call records the real tokens used. A run estimates its total cost first and refuses to start if that won't fit in `LLM_DAILY_TOKEN_BUDGET`, or in the limits the provider reports.
+  2. An ordered list of keys for the **same provider and model**. On a quota or rate-limit error the next key continues, and the switch gets logged.
+  3. A second **provider** (e.g. Gemini, if its OpenAI-compatible endpoint checks out) is allowed for dev and test runs only. The official, pre-registered run is pinned to one provider and model (A6). If every key is exhausted, that run **pauses** and resumes later on the same model. It never switches.
+  4. Compact prompts, with `max_tokens` around 200. Tests use the mock provider, and the demo uses replay, so neither spends tokens.
+- **Caution given to the user:** keys from separate accounts that one person creates just to get more free quota may breach the provider's terms. The user decides; the code just reads the keys in `.env`.
+- **Consequences:** new optional settings get added to `.env.example`. The secret scanner learns the new variable names.
+
+## D-018 Generic engine, one shipped scenario — 2026-11-27 19:55 IST
+- **Context:** The user wants FlagTown usable for any business experiment (checkout, personalised learning…), not only the chai stall.
+- **Decision:** The engine stays scenario-agnostic. Catalog, renderer, persona traits, prompt context and metric go behind a `Scenario` interface (Phases 2–4). Kulhad Corner is scenario #1 and the only one shipped for the hackathon. More scenarios are a post-deadline stretch, documented in the README as "add your own".
+- **Why:** It keeps the deadline safe while making the general claim true in the code's structure.
+
+## D-019 Citizen model: qwen/qwen3.8-27b on Groq — 2026-11-27 20:05 IST
+- **Context:** The user's Groq key can use these chat models: `openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b` and `allam-2-7b`. Each candidate got one identical JSON-mode test call.
+- **Evidence:**
+  - `qwen/qwen3.8-27b`: valid JSON, 114 tokens, 440 ms.
+  - `openai/gpt-oss-20b`: valid JSON, 292 tokens, of which 93 were hidden reasoning tokens, 816 ms.
+- **Limits Groq reports for this key** (`x-ratelimit-*` headers): 1,000 requests per day and 8,000 tokens per minute.
+- **Decision:** `LLM_MODEL=qwen/qwen3.8-27b`. Phase 4 re-checks JSON-mode reliability over 20 citizens before the model gets frozen in EXPERIMENT.md.
+- **Consequences:** Tokens per minute is the real limit, so Phase 4's rate limiter must be token-aware, not just RPM. At about 600 tokens per citizen that's around 13 citizens a minute, so about 30 minutes for 400. 1,000 requests a day covers one 400-citizen run plus repairs, per key.

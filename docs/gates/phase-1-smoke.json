@@ -1,0 +1,80 @@
+[
+  {
+    "at": "2026-11-27T14:44:15+00:00",
+    "visits": [
+      {
+        "identifier": "ft-dev-hntd-smoke1",
+        "variant": "a_la_carte",
+        "variant_key": "control",
+        "experiment_id": 1447,
+        "event": "add_to_cart"
+      },
+      {
+        "identifier": "ft-dev-hntd-smoke2",
+        "variant": "combo_first",
+        "variant_key": "combo_first",
+        "experiment_id": 1447,
+        "event": "add_to_cart"
+      },
+      {
+        "identifier": "ft-dev-hntd-smoke3",
+        "variant": "combo_first",
+        "variant_key": "combo_first",
+        "experiment_id": 1447,
+        "event": "add_to_cart"
+      }
+    ]
+  },
+  {
+    "at": "2026-11-27T15:15:07+00:00",
+    "visits": [
+      {
+        "identifier": "ft-dev-ql62-smoke1",
+        "variant": "combo_first",
+        "variant_key": "combo_first",
+        "experiment_id": 1447,
+        "event": "add_to_cart"
+      },
+      {
+        "identifier": "ft-dev-ql62-smoke2",
+        "variant": "a_la_carte",
+        "variant_key": "control",
+        "experiment_id": 1447,
+        "event": "add_to_cart"
+      },
+      {
+        "identifier": "ft-dev-ql62-smoke3",
+        "variant": "a_la_carte",
+        "variant_key": "control",
+        "experiment_id": 1447,
+        "event": "add_to_cart"
+      }
+    ]
+  },
+  {
+    "at": "2026-11-27T15:25:10+00:00",
+    "visits": [
+      {
+        "identifier": "ft-dev-jjy3-smoke1",
+        "variant": "combo_first",
+        "variant_key": "combo_first",
+        "experiment_id": 1447,
+        "event": "add_to_cart"
+      },
+      {
+        "identifier": "ft-dev-jjy3-smoke2",
+        "variant": "a_la_carte",
+        "variant_key": "control",
+        "experiment_id": 1447,
+        "event": "add_to_cart"
+      },
+      {
+        "identifier": "ft-dev-jjy3-smoke3",
+        "variant": "combo_first",
+        "variant_key": "combo_first",
+        "experiment_id": 1447,
+        "event": "add_to_cart"
+      }
+    ]
+  }
+]

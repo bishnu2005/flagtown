@@ -13,14 +13,18 @@ from flagtown import __version__, git_sha
 from flagtown.api import health
 from flagtown.config import Settings, get_settings
 from flagtown.core.errors import install_error_handlers
+from flagtown.flags.gateway import GatewayFactory, GatewayRegistry
 from flagtown.logging import configure_logging
 
 log = structlog.get_logger("flagtown.main")
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, *, gateway_factory: GatewayFactory | None = None
+) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings)
+    gateways = GatewayRegistry(settings, factory=gateway_factory)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -33,12 +37,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             port=settings.api_port,
         )
         yield
-        # From Phase 1 on, the Flagsmith clients are flushed and closed here (B8), before the
-        # process exits, so no buffered exposure or conversion event is lost.
+        # B8: flush and close every Flagsmith client before the process exits, so no buffered
+        # exposure or conversion event is lost.
+        await gateways.close_all()
         log.info("flagtown.shutdown_complete")
 
     app = FastAPI(title="FlagTown API", version=__version__, lifespan=lifespan)
     app.state.settings = settings
+    app.state.gateways = gateways
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
