@@ -1,14 +1,14 @@
 # Gate 0 — Scaffold and gate machinery
 
 ```text
-🚦 GATE 0 — Scaffold and gate machinery: PENDING
-Time: 2026-11-27 17:11 IST · Commit: no commits yet (+ uncommitted changes)
+🚦 GATE 0 — Scaffold and gate machinery: PASS
+Time: 2026-11-27 18:29 IST · Commit: 1878c50 (+ uncommitted changes)
 Lint/format: ✅
 Offline tests (phases 0–0): 114/114 ✅
 Live checks: N.A. (no live checks in this phase)
 Secret scan: ✅
-Human checks: H1 The repo is visible on GitHub with the first commit pushed ⏳ waiting
-Verdict: PENDING → every automated and live check passes; waiting for human checks H1 (reply `confirm H1`)
+Human checks: H1 The repo is visible on GitHub with the first commit pushed ✅ confirmed
+Verdict: PASS → waiting for "proceed"
 ```
 
 ## Checks
@@ -16,9 +16,9 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 | Group | Check | Result | Time | Detail |
 |---|---|---|---|---|
 | lint | `ruff check` | ✅ | 0.1 s | exit 0 |
-| lint | `ruff format --check` | ✅ | 0.1 s | exit 0 |
-| secrets | `secret scan (tree + history)` | ✅ | 0.1 s | ✅ secret scan: clean (tree: 55 files · history: 0 commits) |
-| offline | `offline tests (phases 0–0)` | ✅ | 6.1 s | 114/114 |
+| lint | `ruff format --check` | ✅ | 0.0 s | exit 0 |
+| secrets | `secret scan (tree + history)` | ✅ | 0.1 s | ✅ secret scan: clean (tree: 56 files · history: 1 commits) |
+| offline | `offline tests (phases 0–0)` | ✅ | 5.9 s | 114/114 |
 | live | `live checks` | N.A. | 0.0 s | no live checks in this phase |
 
 ## Offline tests (114)
@@ -144,6 +144,6 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 
 ## Run info
 
-- Command: `uv run python scripts/gate.py --phase 0`
+- Command: `uv run python scripts/gate.py --phase 0 --confirm H1`
 - Python 3.12.16 on Darwin arm64
 - Written by scripts/gate.py; the gate never edits tests or sources.

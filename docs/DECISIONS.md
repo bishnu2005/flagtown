@@ -84,3 +84,15 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
 ## D-009 Pinned dependencies — 2026-11-27 17:15 IST
 - **Decision:** Exact pins (`uv add --bounds exact`), with `uv.lock` committed. Runtime: fastapi 0.165.0, uvicorn[standard] 0.54.0, pydantic 2.14.4, pydantic-settings 2.16.3, flagsmith 6.7.0, openai 3.60.0, sqlmodel 0.0.50, httpx 0.29.0, tenacity 9.2.1, jinja2 3.1.6, typer 0.29.3, rich 15.0.0, structlog 26.1.0, pyyaml 6.0.4. Dev: pytest 9.2.0, pytest-asyncio 1.5.0, respx 0.23.1, ruff 0.17.6. Build backend: hatchling, packaging `backend/flagtown` as `flagtown`.
 - **Why:** B5 says to pin, and the pre-registered run must be reproducible.
+
+## D-010 Port 8000: stop the other project's container while we work — 2026-11-27 17:15 IST
+- **Context:** The OrbStack container `vendor-risk-platform-backend-1` (another project) published `0.0.0.0:8000`, and B5 says to use port 8000.
+- **Decision:** At the user's request, the container was stopped with `docker stop vendor-risk-platform-backend-1`. FlagTown keeps port 8000. Restart the container after the hackathon with `docker start vendor-risk-platform-backend-1`.
+- **Why:** Every spec command (`websocat ws://127.0.0.1:8000/…`, the cloudflared tunnel) stays exactly as written.
+- **Consequences:** If the container starts again (e.g. OrbStack restarts it), `make dev` and `make doctor` report that port 8000 is in use by another program, and nothing gets split silently.
+
+## D-011 No AI co-author line in commits; gate tags are annotated — 2026-11-27 17:35 IST
+- **Context:** The first commit carried a `Co-Authored-By: Claude` trailer, so GitHub listed Claude as a contributor, which the user doesn't want. Separately, A2 step 7 says `git tag phase-N-passed` and then `git push --follow-tags`, but `--follow-tags` only pushes **annotated** tags, so a plain tag would never reach GitHub.
+- **Decision:** Commits carry no AI attribution line. AI use is disclosed in `docs/AI_TOOLS.md` (B2). With the user's explicit approval in chat (an exception to A5's no-force-push rule, for this one commit only), the first commit's **message** was rewritten (`6544591` → `1878c50`, identical files) and pushed with `--force-with-lease=main:6544591`. Gate tags are created with `git tag -a phase-N-passed -m "..."`, so `git push --follow-tags` really pushes them.
+- **Why:** It's the user's choice for the repo's contributor list, and it keeps the A2 tag step doing what it's meant to do.
+- **Consequences:** No more history rewrites unless the user asks again. The phase tags show up on GitHub.

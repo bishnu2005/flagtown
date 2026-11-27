@@ -8,4 +8,4 @@ Toggle Wars allows AI tools if they're disclosed (B2). Here's what this project 
 | LLM citizens (provider and model set in Phase 4) | Role-playing synthetic visitors who read the menu and decide | Prompt: `backend/flagtown/agents/prompts/citizen_v1.md` (Phase 4), frozen in [`EXPERIMENT.md`](EXPERIMENT.md) |
 | LLM Mayor (Phase 6) | Writing the memo's narrative around numbers computed in code | Prompt: `backend/flagtown/agents/prompts/mayor_v1.md` (Phase 6) |
 
-Commits written with Claude Code carry a `Co-Authored-By: Claude` trailer.
+AI help is disclosed here, in this file. Commits carry no AI co-author line, at the author's request (see `DECISIONS.md` D-011).
