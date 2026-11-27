@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:40 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:26 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -35,7 +35,7 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:40 IST
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
-### 2026-11-28 02:40 IST — Phases 4 and 6 in progress (realism and Mayor fixes from review)
+### 2026-11-28 02:26 IST — Phases 4 and 6 in progress (realism and Mayor fixes from review)
 - Built:
   - **Phase 4 realism (D-028):** persona v2 adds `visit_intent` (140/160/100, own random stream, so v1 traits are unchanged). The persona card is plain language and the prompt is now citizen-v2. A cart over budget gets one neutral repair, and if it's still over it becomes an `over_budget` error (counted per variant, stored per decision; older DBs migrated). Confidence is left out of stats and the memo. A variant-blind realism report is in run.json, `flagtown run` (pooled table for live Development runs) and `flagtown decisions`.
   - **Phase 6 fixes (D-029):** the follow-up flag is `stall_menu_layout_v2` (project-wide, medium risk, "production" typed, each variant tied to a leave reason). Quotes exclude over-budget and self-contradicting decisions and label false price claims, with a "believed the combo was cheaper" count. Cells with n < 10 read "too few". The verdict is one sentence with direction and uncertainty. The prompt is mayor-v2 (contrast and surprise) with overclaim and direction guards. Intervals are Beta(1,1) credible intervals. `results fetch` has a live test. CLI syntax is verified with `--help`.
