@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:36 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:39 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -10,7 +10,7 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:36 IST
 | 3 | Simulation engine (offline) | MUST | passed | Sat 28 Nov 01:00 IST | Fri 27 Nov 21:25 IST | [phase-3](docs/gates/phase-3.md) |
 | 4 | Real citizens (LLM) | MUST | passed | Sat 28 Nov 11:30 IST | Sat 28 Nov 02:36 IST | [phase-4](docs/gates/phase-4.md) |
 | 5 | API, stats, world flags | MUST | passed | Sat 28 Nov 14:00 IST | Fri 27 Nov 22:53 IST | [phase-5](docs/gates/phase-5.md) |
-| 6 | Mayor agent | MUST | building | Sat 28 Nov 17:00 IST | — (gate PENDING: automated + live ✅, waiting for H1) | [phase-6](docs/gates/phase-6.md) |
+| 6 | Mayor agent | MUST | passed | Sat 28 Nov 17:00 IST | Sat 28 Nov 02:39 IST | [phase-6](docs/gates/phase-6.md) |
 | 7 | Official Production run | MUST | todo | Sat 28 Nov 18:30 IST | — | — |
 | 8 | Calibration page + deploy docs | SHOULD | todo | Sat 28 Nov 21:00 IST | — | — |
 | 9 | Results and docs | MUST | todo | Sun 29 Nov 12:00 IST | — | — |
@@ -35,6 +35,13 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:36 IST
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-28 02:39 IST — Phase 6 passed
+- Built: the Mayor (checked memos with mayor-v2, gated proposals, audited executor, results record and fetch). Details in D-026, D-027, D-029.
+- Gate: 480/480 automated · live: 4/4 (Mayor toggle read back by the SDK, Admin API fallback, results fetch, CLI syntax) · human: H1 ✓ (the regenerated memo)
+- Decisions: D-026, D-027, D-029
+- Problems / fixes: none new.
+- Next: generic scenarios, then pre-registration and Phase 7, approved in chat.
+
 ### 2026-11-28 02:36 IST — Phase 4 passed
 - Built: real LLM citizens (citizen-v2, persona v2, budget repair, realism report). Details in the 02:26 entry and D-022 to D-024 and D-028.
 - Gate: 358/358 automated · live: pass (20 citizens in Development) · human: H1 ✓ (the 10 decisions of the 40-citizen tuning run), H2 ✓ (conversions in the Development experiment, screenshots in docs/screenshots/)

@@ -15,7 +15,7 @@ Cross-check against the stats endpoint (`GET /api/runs/{run_id}/stats`):
 
 ## Verdict
 
-There is no official winner from Flagsmith yet, but the local mirror shows combo_first converted more, with overlapping credible intervals.
+There is no official winner from Flagsmith yet, but the local data suggests the combo-first menu converted more, with overlapping credible intervals.
 
 ## Hypothesis
 
@@ -53,7 +53,7 @@ combo_first − a_la_carte: +36 points · P(combo_first converts better) 98.6% (
 
 ## Why
 
-Citizens who saw a_la_carte often left because they were not hungry, over budget, or the page was slow, while those who saw combo_first left mainly because they were not hungry or it fit their budget; among those who added to cart, a_la_carte users cited fitting their budget and good value, whereas combo_first users cited fitting their budget, good value, and easy choice.
+Citizens who saw the combo-first menu cited easy choice and good value, while those who saw the à la carte menu cited slow pages and being over budget.
 
 **Most surprising:** Some citizens believed the combo was cheaper than its parts, which is a false belief since the combo costs exactly what its parts cost.
 
@@ -80,23 +80,23 @@ Citizens who saw a_la_carte often left because they were not hungry, over budget
 
 ## Caveats
 
-These results come from synthetic citizens and are directional, not proof.
+Synthetic citizens are directional, not proof.
 
 ## Proposed actions
 
-The proposals 'Create the follow-up flag stall_menu_layout_v2 (project-wide, off, no experiment)' and 'Turn the festival banner on in Development' each wait for a human to approve them.
+Create the follow-up flag stall_menu_layout_v2 (project-wide, off, no experiment) and Turn the festival banner on in Development, each of which waits for a human to approve it.
 
-- **Create the follow-up flag stall_menu_layout_v2 (project-wide, off, no experiment)** (`prop_20261127-2055_o6ia`, create_followup_flag, project (all environments, created off), risk medium, reversible)
+- **Create the follow-up flag stall_menu_layout_v2 (project-wide, off, no experiment)** (`prop_20261127-2107_hv55`, create_followup_flag, project (all environments, created off), risk medium, reversible)
   drinks_first answers not_hungry (9 citizens left giving it): drinks listed before snacks. budget_pick answers over_budget (6 citizens left giving it): a cheap single item (cutting chai or a samosa) shown first. lite_menu answers slow_page (5 citizens left giving it): a text-only menu for slow connections. Flagsmith features are project-wide, so stall_menu_layout_v2 will exist in every environment, Production included, switched off there too. That's why approving it needs "production" typed. Every variant starts at weight 0 and the flag starts off, so nobody sees any of them until someone sets up a new experiment.
   - `flagsmith feature create stall_menu_layout_v2 --value current_menu --description 'Follow-up to Combo-first menu. Each variant answers a top reason citizens gave for leaving: drinks_first for not_hungry, budget_pick for over_budget, lite_menu for slow_page. Off everywhere, every variant at weight 0, no experiment started.' --project 56798`
   - `flagsmith feature variant add stall_menu_layout_v2 --key drinks_first --value drinks_first --weight 0 --project 56798`
   - `flagsmith feature variant add stall_menu_layout_v2 --key budget_pick --value budget_pick --weight 0 --project 56798`
   - `flagsmith feature variant add stall_menu_layout_v2 --key lite_menu --value lite_menu --weight 0 --project 56798`
-- **Turn the festival banner on in Development** (`prop_20261127-2055_lenf`, toggle_flag, development, risk low, reversible)
+- **Turn the festival banner on in Development** (`prop_20261127-2107_dctz`, toggle_flag, development, risk low, reversible)
   The festival banner was off for this whole run, so no citizen could react to it. Turning it on for the next Development run tests whether it draws visitors in (the curious_banner reason) without touching either menu.
   - `flagsmith flag update stall_festival_banner --enable --yes --environment QiFB6LcQiRk6iZPvzjLaBB`
 
 Approve with `flagtown mayor approve <id> --by <your name>` (it asks you to type the environment name, and "production" for anything that reaches Production) or `POST /api/mayor/proposals/<id>/approve`, then run it with `flagtown mayor execute <id>` (add `--dry-run` to preview).
 
 ---
-*Memo `memo_20261127-2055_fg3b`. The Mayor took 3.6 s (facts, narrative and proposals). The documented manual baseline for the same memo is about 45 min (an estimate, D-027). Every number above comes from the facts and is checked.*
+*Memo `memo_20261127-2107_qgjd`. The Mayor took 2.6 s (facts, narrative and proposals). The documented manual baseline for the same memo is about 45 min (an estimate, D-027). Every number above comes from the facts and is checked.*

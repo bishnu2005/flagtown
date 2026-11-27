@@ -1,14 +1,14 @@
 # Gate 6 — Mayor agent
 
 ```text
-🚦 GATE 6 — Mayor agent: PENDING
-Time: 2026-11-28 02:26 IST · Commit: 7a40706 (+ uncommitted changes)
+🚦 GATE 6 — Mayor agent: PASS
+Time: 2026-11-28 02:38 IST · Commit: 84edb90 (+ uncommitted changes)
 Lint/format: ✅
 Offline tests (phases 0–6): 480/480 ✅
 Live checks: ✅ pytest -m live tests/phase6 (4/4)
 Secret scan: ✅
-Human checks: H1 I read one generated memo and confirm it's clear and its numbers match the stats ⏳ waiting
-Verdict: PENDING → every automated and live check passes; waiting for human checks H1 (reply `confirm H1`)
+Human checks: H1 I read one generated memo and confirm it's clear and its numbers match the stats ✅ confirmed
+Verdict: PASS → waiting for "proceed"
 ```
 
 ## Checks
@@ -17,9 +17,9 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 |---|---|---|---|---|
 | lint | `ruff check` | ✅ | 0.0 s | exit 0 |
 | lint | `ruff format --check` | ✅ | 0.0 s | exit 0 |
-| secrets | `secret scan (tree + history)` | ✅ | 0.2 s | ✅ secret scan: clean (tree: 190 files · history: 10 commits) |
-| offline | `offline tests (phases 0–6)` | ✅ | 56.5 s | 480/480 |
-| live | `pytest -m live tests/phase6` | ✅ | 56.1 s | 4/4 |
+| secrets | `secret scan (tree + history)` | ✅ | 0.3 s | ✅ secret scan: clean (tree: 190 files · history: 13 commits) |
+| offline | `offline tests (phases 0–6)` | ✅ | 57.3 s | 480/480 |
+| live | `pytest -m live tests/phase6` | ✅ | 55.9 s | 4/4 |
 
 ## Offline tests (480)
 
@@ -510,6 +510,6 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 
 ## Run info
 
-- Command: `uv run python scripts/gate.py --phase 6`
+- Command: `uv run python scripts/gate.py --phase 6 --confirm H1`
 - Python 3.12.16 on Darwin arm64
 - Written by scripts/gate.py; the gate never edits tests or sources.
