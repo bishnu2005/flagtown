@@ -389,7 +389,7 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
   9. **The verdict must name the direction.** The next live memo's verdict gave only the uncertainty ("no official winner yet, and the credible intervals overlap"). Now, unless the menus tied, a verdict that doesn't name the menu that converted more (or Flagsmith's winner) is rejected and regenerated (`direction_missing`). The prompt says so too.
   10. **`flagtown results fetch` stays.** Its endpoint was verified against the Development experiment (D-026). The new live test fetches it and checks n/sum consistency and the experiment id. It matched the user's dashboard screenshot exactly (11/19 and 13/19, as of 2026-11-27 17:14 UTC).
 
-## D-030 Generic scenarios: any A/B test is a scenario pack — 2026-11-28 03:30 IST
+## D-030 Generic scenarios: any A/B test is a scenario pack — 2026-11-28 02:59 IST
 - **Context:** The user asked for a generic design, not just the chai-stall case study, "so that any test case can be checked", with tests for it.
 - **Decision:** A scenario is a **pack**, a folder `backend/flagtown/scenarios/<key>/` with:
   - `scenario.yaml`:
@@ -420,3 +420,14 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
   - Layouts are "a featured hero plus ordered sections". Other page shapes need renderer code.
   - The population (persona v2) is shared, and each pack chooses which traits its card describes.
   - The festival and language flags and the segments are shared world configuration.
+
+## D-031 Pre-registration, and the user's typed approval for Production — 2026-11-28 03:00 IST
+- **Approval (A5, Gate 7 H2):** after confirming Phase 4 H1 and Phase 6 H1, the user typed in chat: "complete all phases from here on … ask for no permissions from here on … do not change anything in system just in the project folder". That's the typed approval for Phase 7's Production steps:
+  - create a server-side SDK key for Production;
+  - `flagtown provision --env production` (the language override, the metric, and creating and starting the `Combo-first menu` experiment);
+  - the official 400-citizen run.
+  The same goes for Calibration in Phase 8. Nothing outside the project folder is changed.
+- **Pre-registration:** docs/EXPERIMENT.md freezes B3 plus the values the official run must use: scenario pack sha256, `citizen-v2` prompt sha256, render fingerprint, model, temperature, max tokens, provider, personas v2 sha256, population 400 and Production. It's committed and tagged `preregistration` **before** anything is created in Production.
+- **Gate 7's automated checks** (tests/phase7/test_official_run.py) read that frozen block and the official run's run.json, events and stored decisions. They check the frozen values, that the commit descends from the tag, exposures, an error rate under 3%, the flush (`run.json.flushed`), and that the banner stayed off and unchanged.
+- **The official run is variant-blind while it runs** (`--blind`). Nobody watches the race, and the pre-registered stopping rule (all 400, then flush) is followed.
+- **Timing:** the run starts after the UTC day rolls over (05:30 IST), so it fits LLM_DAILY_TOKEN_BUDGET without raising it.

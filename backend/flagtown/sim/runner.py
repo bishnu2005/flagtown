@@ -97,6 +97,7 @@ class Run:
     error: str | None = None
     resumed: bool = False
     budget_hit: bool = False
+    flushed: bool = False  # every Flagsmith event delivered before the run ended (B8)
     budgets: dict[str, int] = field(default_factory=dict)  # citizen_id → ₹, for the stats
     world: WorldPoller | None = None
     world_initial: dict[str, Any] | None = None
@@ -527,6 +528,7 @@ class RunManager:
             if run.inflight:
                 await asyncio.gather(*list(run.inflight))
             await run.gateway.flush()  # B8: no buffered event is left behind
+            run.flushed = True
             if run.budget_hit:
                 run.status = "paused"
             else:
@@ -588,6 +590,7 @@ class RunManager:
             "persona_sha256": persona_file_sha256(),
             "git_sha": git_sha(),
             "resumed": run.resumed,
+            "flushed": run.flushed,
             "error": run.error,
             "world": {"initial": run.world_initial, "changes": run.world_changes},
             "totals": totals or {},
