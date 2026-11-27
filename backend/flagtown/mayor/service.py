@@ -208,6 +208,7 @@ class MayorService:
                 "model": draft.model,
                 "attempts": draft.attempts,
                 "rejections": draft.rejections,
+                "usage": {"total_tokens": draft.tokens},  # counted in today's budget (D-017)
             },
         }
         memo = self.repo.add_memo(

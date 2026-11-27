@@ -101,16 +101,22 @@ class Repo:
             session.commit()
 
     def tokens_used_today(self) -> int:
-        """LLM tokens spent today (UTC), summed from the usage stored with each decision."""
+        """LLM tokens spent today (UTC): each decision's stored usage, plus each Mayor memo's."""
         today = datetime.now(UTC).strftime("%Y-%m-%d")
         with Session(self.engine) as session:
             rows = session.exec(
                 select(DecisionRow.usage_json).where(DecisionRow.created_at.startswith(today))
             ).all()  # type: ignore[union-attr]
+            memos = session.exec(
+                select(MemoRow.facts_json).where(MemoRow.created_at.startswith(today))  # type: ignore[union-attr]
+            ).all()
         total = 0
         for raw in rows:
             if raw:
                 total += int(json.loads(raw).get("total_tokens", 0) or 0)
+        for raw in memos:
+            usage = (json.loads(raw).get("memo") or {}).get("usage") or {}
+            total += int(usage.get("total_tokens", 0) or 0)
         return total
 
     @staticmethod

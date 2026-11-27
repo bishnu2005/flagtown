@@ -2,9 +2,9 @@
 
 ```text
 🚦 GATE 6 — Mayor agent: PENDING
-Time: 2026-11-27 22:39 IST · Commit: f6aaed7 (+ uncommitted changes)
+Time: 2026-11-27 22:42 IST · Commit: c350266 (+ uncommitted changes)
 Lint/format: ✅
-Offline tests (phases 0–6): 420/420 ✅
+Offline tests (phases 0–6): 421/421 ✅
 Live checks: ✅ pytest -m live tests/phase6 (2/2)
 Secret scan: ✅
 Human checks: H1 I read one generated memo and confirm it's clear and its numbers match the stats ⏳ waiting
@@ -15,13 +15,13 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 
 | Group | Check | Result | Time | Detail |
 |---|---|---|---|---|
-| lint | `ruff check` | ✅ | 0.1 s | exit 0 |
+| lint | `ruff check` | ✅ | 0.0 s | exit 0 |
 | lint | `ruff format --check` | ✅ | 0.0 s | exit 0 |
-| secrets | `secret scan (tree + history)` | ✅ | 0.3 s | ✅ secret scan: clean (tree: 182 files · history: 7 commits) |
-| offline | `offline tests (phases 0–6)` | ✅ | 33.7 s | 420/420 |
-| live | `pytest -m live tests/phase6` | ✅ | 57.5 s | 2/2 |
+| secrets | `secret scan (tree + history)` | ✅ | 0.2 s | ✅ secret scan: clean (tree: 183 files · history: 8 commits) |
+| offline | `offline tests (phases 0–6)` | ✅ | 34.1 s | 421/421 |
+| live | `pytest -m live tests/phase6` | ✅ | 39.1 s | 2/2 |
 
-## Offline tests (420)
+## Offline tests (421)
 
 <details><summary>Every test in this run</summary>
 
@@ -407,6 +407,7 @@ Verdict: PENDING → every automated and live check passes; waiting for human ch
 - ✅ `phase6/test_mayor_api::test_production_needs_the_typed_environment_and_experiment_ended`
 - ✅ `phase6/test_mayor_api::test_only_legal_moves_through_the_api`
 - ✅ `phase6/test_mayor_api::test_execute_dry_run_then_for_real`
+- ✅ `phase6/test_mayor_api::test_memo_tokens_count_toward_todays_budget`
 - ✅ `phase6/test_mayor_cli::test_cli_approve_asks_for_the_environment_name`
 - ✅ `phase6/test_mayor_cli::test_cli_refuses_production_without_the_typed_name`
 - ✅ `phase6/test_mayor_cli::test_cli_dry_run_prints_the_exact_commands_and_changes_nothing`

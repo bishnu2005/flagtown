@@ -276,3 +276,18 @@ def test_execute_dry_run_then_for_real(client, fake_cli) -> None:
     ]
     assert any(r["action"] == "brief" for r in audit)
     check_error(client.get("/api/audit?limit=0"), 422, "validation_error")
+
+
+@respx.mock
+def test_memo_tokens_count_toward_todays_budget(client) -> None:
+    """D-017: the daily budget also counts the Mayor's LLM calls, across restarts."""
+    repo = client.app.state.repo
+    store_run(repo)
+    before = repo.tokens_used_today()
+    respx.post(f"{LLM_URL}/chat/completions").respond(
+        200, json=completion({**NARRATIVE, "verdict": "Up 42%."}, total=150).json()
+    )
+    memo = brief(client, RUN_ID)["memo"]
+    assert memo["source"] == "template_fallback"  # 3 attempts, all rejected
+    assert memo["facts"]["memo"]["usage"] == {"total_tokens": 450}
+    assert repo.tokens_used_today() == before + 450

@@ -53,7 +53,7 @@ combo_first − a_la_carte: +25.3 points · P(combo_first converts better) 88.1%
 
 ## Why
 
-Citizens who saw the a la carte menu added items because they fit their budget, found good value, liked a specific item, or made an easy choice. Those who left the a la carte menu cited being over budget, wanting coffee, not being hungry, having no time, or a slow page. Citizens who saw the combo first menu added items because it fit their budget, was an easy choice, they wanted coffee, or found good value. Those who left the combo first menu cited being over budget or a slow page.
+Citizens on the à la carte menu added items because it fit their budget, offered good value, or was an easy choice. Some left that menu because they were over budget, wanted coffee, or were not hungry. Citizens on the combo-first menu added items because it fit their budget, was an easy choice, or they wanted coffee. A few left that menu because they were over budget or the page was slow.
 
 - Top reasons, a_la_carte: fits_budget (8), good_value (3), liked_item (3), easy_choice (3), over_budget (3)
 - Top reasons, combo_first: fits_budget (8), easy_choice (6), wants_coffee (4), good_value (4), over_budget (1)
@@ -81,19 +81,19 @@ Synthetic citizens are directional, not proof. No official counts are available 
 
 ## Proposed actions
 
-The proposal to create the follow-up flag stall_followup_over_budget waits for a human to approve it. The proposal to turn the festival banner on in Development waits for a human to approve it.
+The proposal to Create the follow-up flag stall_followup_over_budget (off, no experiment) waits for a human to approve it. The proposal to Turn the festival banner on in Development also waits for a human to approve it.
 
-- **Create the follow-up flag stall_followup_over_budget (off, no experiment)** (`prop_20261127-1708_nyya`, create_followup_flag, development, risk low, reversible)
+- **Create the follow-up flag stall_followup_over_budget (off, no experiment)** (`prop_20261127-1711_cnpq`, create_followup_flag, development, risk low, reversible)
   The most common reasons citizens left were over_budget (4), wants_coffee (2), not_hungry (2). Each one becomes a variant to test next: budget_pick: a cheap single item (cutting chai or a samosa) shown first; coffee_combo: a filter coffee and samosa combo at its parts' price; drinks_first: drinks listed before snacks. Every variant starts at weight 0 and the flag starts off, so nobody sees any of them until someone sets up a new experiment.
   - `flagsmith feature create stall_followup_over_budget --value current_menu --description 'Follow-up to Combo-first menu: ideas from the top leave reasons (over_budget, wants_coffee, not_hungry). Off by default; no experiment is started.' --project 56798`
   - `flagsmith feature variant add stall_followup_over_budget --key budget_pick --value budget_pick --weight 0 --project 56798`
   - `flagsmith feature variant add stall_followup_over_budget --key coffee_combo --value coffee_combo --weight 0 --project 56798`
   - `flagsmith feature variant add stall_followup_over_budget --key drinks_first --value drinks_first --weight 0 --project 56798`
-- **Turn the festival banner on in Development** (`prop_20261127-1708_u6oj`, toggle_flag, development, risk low, reversible)
+- **Turn the festival banner on in Development** (`prop_20261127-1711_jfjx`, toggle_flag, development, risk low, reversible)
   The festival banner was off for this whole run, so no citizen could react to it. Turning it on for the next Development run tests whether it draws visitors in (the curious_banner reason) without touching either menu.
   - `flagsmith flag update stall_festival_banner --enable --yes --environment QiFB6LcQiRk6iZPvzjLaBB`
 
 Approve with `flagtown mayor approve <id> --by <your name>` (it asks you to type the environment name) or `POST /api/mayor/proposals/<id>/approve`, then run it with `flagtown mayor execute <id>` (add `--dry-run` to preview).
 
 ---
-*Memo `memo_20261127-1708_tp2h`. The Mayor took 3.8 s (facts, narrative and proposals). The documented manual baseline for the same memo is about 45 min (an estimate, D-027). Every number above comes from the facts and is checked.*
+*Memo `memo_20261127-1711_on4m`. The Mayor took 1.9 s (facts, narrative and proposals). The documented manual baseline for the same memo is about 45 min (an estimate, D-027). Every number above comes from the facts and is checked.*

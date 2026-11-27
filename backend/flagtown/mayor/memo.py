@@ -459,6 +459,7 @@ class MemoDraft:
     model: str | None = None
     attempts: int = 0
     rejections: list[dict[str, Any]] = field(default_factory=list)
+    tokens: int = 0  # LLM tokens spent on this memo, every attempt included
 
 
 class MemoWriter:
@@ -478,6 +479,7 @@ class MemoWriter:
         messages = self.prompt.messages(facts)
         rejections: list[dict[str, Any]] = []
         model = None
+        tokens = 0
         for attempt in range(1, MAX_REGENERATIONS + 2):
             try:
                 reply = await self.llm.chat_json(
@@ -488,6 +490,7 @@ class MemoWriter:
                 log.warning("mayor.llm_error", attempt=attempt, error=str(exc)[:200])
                 break
             model = reply.model
+            tokens += int((reply.usage or {}).get("total_tokens") or 0)
             try:
                 narrative = Narrative(
                     **_NarrativeReply.model_validate_json(reply.content).model_dump()
@@ -503,7 +506,7 @@ class MemoWriter:
                         bad_numbers.append(number)
                 bad_words = word_violations(narrative.text())
                 if not bad_numbers and not bad_words:
-                    return MemoDraft(markdown, narrative, "llm", model, attempt, rejections)
+                    return MemoDraft(markdown, narrative, "llm", model, attempt, rejections, tokens)
                 problem = (
                     (f"numbers not in FACTS: {', '.join(bad_numbers)}. " if bad_numbers else "")
                     + (f"quantities in words: {', '.join(bad_words)}." if bad_words else "")
@@ -522,4 +525,5 @@ class MemoWriter:
             ]
         draft = self.template(facts, "template_fallback")
         draft.model, draft.attempts, draft.rejections = model, len(rejections), rejections
+        draft.tokens = tokens
         return draft
