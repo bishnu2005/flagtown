@@ -159,6 +159,121 @@ def provision(
     )
 
 
+def _run_table(run, last: str = "") -> Table:
+    stats = run.stats()
+    totals = stats["totals"]
+    table = Table(title=f"{run.run_id} · {run.environment} · {run.mode} · {run.status}")
+    table.add_column("Variant")
+    for column in ("Exposures", "Conversions", "Rate", "Avg ₹", "Errors"):
+        table.add_column(column, justify="right")
+    for name, block in stats["variants"].items():
+        rate = f"{block['conversion_rate']:.0%}" if block["conversion_rate"] is not None else "—"
+        avg = (
+            f"{block['avg_cart_value_inr']:.0f}" if block["avg_cart_value_inr"] is not None else "—"
+        )
+        table.add_row(
+            name,
+            str(block["exposures"]),
+            str(block["conversions"]),
+            rate,
+            avg,
+            str(block["errors"]),
+        )
+    table.caption = (
+        f"{totals['citizens']}/{run.population_size} citizens · "
+        f"excluded {totals['excluded']} · local mirror" + (f"\n{last}" if last else "")
+    )
+    return table
+
+
+@app.command()
+def run(
+    env: Annotated[
+        str, typer.Option("--env", help="development, production or calibration.")
+    ] = "development",
+    size: Annotated[int, typer.Option("--size", help="How many citizens (1–400).")] = 20,
+    mode: Annotated[
+        str, typer.Option("--mode", help="mock (offline, Development only) or live.")
+    ] = "mock",
+    spawn_interval_ms: Annotated[
+        int | None, typer.Option(help="Override SIM_SPAWN_INTERVAL_MS.")
+    ] = None,
+) -> None:
+    """Run a simulation here, with a live table. The recording goes to runs/<run_id>/."""
+    import asyncio
+
+    from rich.live import Live
+
+    from flagtown.flags.gateway import GatewayRegistry
+    from flagtown.logging import configure_logging
+    from flagtown.sim.runner import RunManager
+    from flagtown.store.db import make_engine
+    from flagtown.store.repo import Repo
+
+    _check_env(env)
+    settings = _load_or_exit()
+    configure_logging(settings, level="WARNING")
+
+    async def main() -> None:
+        registry = GatewayRegistry(settings)
+        manager = RunManager(
+            settings, repo=Repo(make_engine(settings.database_url)), gateways=registry
+        )
+        try:
+            current = await manager.start(env, size, mode, spawn_interval_ms=spawn_interval_ms)
+            queue, _ = current.channel.subscribe()
+            with Live(_run_table(current), console=console, refresh_per_second=4) as live:
+                last = ""
+                while (event := await queue.get()) is not None:
+                    if event["type"] == "citizen.decided":
+                        d = event["data"]
+                        last = f"{event['citizen_id']}: {d['decision']} — {d['final_thought']}"
+                    live.update(_run_table(current, last))
+            await manager.wait(current.run_id)
+            console.print(
+                f"\nRecording: runs/{current.run_id}/events.jsonl · status {current.status}"
+            )
+        finally:
+            await registry.close_all()
+
+    try:
+        asyncio.run(main())
+    except (FlagTownError, ConfigError) as exc:
+        console.print(f"[bold red]Stopped:[/] {exc}")
+        raise typer.Exit(1) from None
+
+
+@app.command()
+def replay(
+    run_id: Annotated[str, typer.Argument(help="e.g. run_20261128-1200_dev_ab3k")],
+    speed: Annotated[float, typer.Option(help="0.25–8× the original pace.")] = 1.0,
+) -> None:
+    """Re-stream a recorded run in the terminal. Never calls Flagsmith or the LLM."""
+    import asyncio
+
+    from flagtown.sim.replay import replay_events
+
+    settings = _load_or_exit()
+    path = Path(settings.runs_dir) / run_id / "events.jsonl"
+    if not path.exists():
+        console.print(f"[red]No recording at {path}[/]")
+        raise typer.Exit(1)
+
+    async def main() -> None:
+        async for event in replay_events(path, speed):
+            data = event["data"]
+            detail = data.get("final_thought") or data.get("variant") or data.get("reason") or ""
+            console.print(
+                f"{event['seq']:>5}  {event['type']:<18} {event['citizen_id'] or '':<6} {detail}"
+            )
+
+    try:
+        asyncio.run(main())
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/]")
+        raise typer.Exit(2) from None
+
+
 personas_app = typer.Typer(help="The 400 synthetic citizens (B9).", no_args_is_help=True)
 app.add_typer(personas_app, name="personas")
 

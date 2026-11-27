@@ -7,6 +7,8 @@ SHELL := /bin/bash
 P ?=
 CONFIRM ?=
 ARGS ?=
+SIZE ?= 20
+MODE ?= mock
 
 .PHONY: help setup dev test lint fmt gate doctor run-dev
 
@@ -39,5 +41,5 @@ gate: ## Run a phase gate: make gate P=0 [CONFIRM=H1,H2]
 doctor: ## Check config, keys and tools: make doctor [ARGS="--env development"]
 	uv run flagtown doctor $(if $(ARGS),$(ARGS),--offline)
 
-run-dev: ## Run a simulation in Development (arrives in Phase 3)
-	@echo "run-dev needs the simulation engine, which arrives in Phase 3."; exit 1
+run-dev: ## Run a simulation in Development: make run-dev [SIZE=20] [MODE=mock|live]
+	uv run flagtown run --env development --size $(SIZE) --mode $(MODE)

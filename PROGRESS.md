@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 21:01 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 21:26 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -7,7 +7,7 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 21:01 IST
 | 0 | Scaffold and gate machinery | MUST | passed | Fri 27 Nov 19:30 IST | Fri 27 Nov 18:29 IST | [phase-0](docs/gates/phase-0.md) |
 | 1 | Flagsmith connection | MUST | passed | Fri 27 Nov 22:00 IST | Fri 27 Nov 20:55 IST | [phase-1](docs/gates/phase-1.md) |
 | 2 | Citizens and menu | MUST | passed | Fri 27 Nov 23:59 IST | Fri 27 Nov 21:00 IST | [phase-2](docs/gates/phase-2.md) |
-| 3 | Simulation engine (offline) | MUST | todo | Sat 28 Nov 01:00 IST | — | — |
+| 3 | Simulation engine (offline) | MUST | passed | Sat 28 Nov 01:00 IST | Fri 27 Nov 21:25 IST | [phase-3](docs/gates/phase-3.md) |
 | 4 | Real citizens (LLM) | MUST | todo | Sat 28 Nov 11:30 IST | — | — |
 | 5 | API, stats, world flags | MUST | todo | Sat 28 Nov 14:00 IST | — | — |
 | 6 | Mayor agent | MUST | todo | Sat 28 Nov 17:00 IST | — | — |
@@ -35,6 +35,13 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 21:01 IST
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-27 21:25 IST — Phase 3 passed
+- Built: EventBus (seq, JSONL recording, bounded fan-out), mock citizen (Development-only, IntegrityError elsewhere), engine (one visit = spawned → assigned → thinking → decided → left), stats (local mirror), RunManager (spawn interval, stats every 2 s, graceful stop, flush before complete), SQLite store (7 tables), runs API, WS stream (snapshot + live, replay, 4404), replay (timing ÷ speed), CLI `run`/`replay`, `make run-dev`, scripts/watch_mock_run.sh.
+- Gate: 247/247 automated · live: N.A. · human: H1 ✓ (120-citizen mock run watched in websocat)
+- Decisions: D-021 (Phases 4–6 run back to back; human checks batched)
+- Problems / fixes: the replay-timing fixture was too short to measure, so the run was lengthened (assertion unchanged); `uvicorn.error` log labels were confusing, so they were renamed to `uvicorn` and watcher noise was silenced.
+- Next: Phase 4 — Real citizens (LLM), starting right away (D-021).
+
 ### 2026-11-27 21:00 IST — Phase 2 passed
 - Built: persona generator + data/personas.v1.json (400 citizens), name lists, schema, segment mirror, catalog, renderer (menu JSON + snapshot, en/hi, banner, load note), Scenario interface (D-018), `flagtown personas generate|show`.
 - Gate: 220/220 automated · live: pass (9 identities match Flagsmith) · human: none

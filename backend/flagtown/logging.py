@@ -26,11 +26,21 @@ def _mask_processor(_logger: Any, _method: str, event_dict: dict[str, Any]) -> d
     return event_dict
 
 
+def _friendly_logger_name(_logger: Any, _method: str, event_dict: dict[str, Any]) -> dict[str, Any]:
+    # Uvicorn names its general logger "uvicorn.error" for historical reasons, even for info
+    # lines like "Application startup complete". Show it as plain "uvicorn" so nobody reads
+    # an info line as an error.
+    if event_dict.get("logger") == "uvicorn.error":
+        event_dict["logger"] = "uvicorn"
+    return event_dict
+
+
 def configure_logging(settings: Settings | None = None, *, level: str = "INFO") -> None:
     app_env = settings.app_env if settings is not None else "development"
     shared: list[Any] = [
         structlog.contextvars.merge_contextvars,
         structlog.stdlib.add_logger_name,
+        _friendly_logger_name,
         structlog.stdlib.add_log_level,
         structlog.processors.TimeStamper(fmt="iso", utc=True),
         structlog.stdlib.PositionalArgumentsFormatter(),
@@ -59,6 +69,8 @@ def configure_logging(settings: Settings | None = None, *, level: str = "INFO") 
         uvicorn_logger = logging.getLogger(name)
         uvicorn_logger.handlers.clear()
         uvicorn_logger.propagate = True
+    # The reloader's file watcher reports every raw change (even cache files it then ignores).
+    logging.getLogger("watchfiles").setLevel(logging.WARNING)
     # B8: the Flagsmith SDK skips invalid events silently, so show its debug logs in development.
     logging.getLogger("flagsmith").setLevel(logging.DEBUG if app_env == "development" else level)
 

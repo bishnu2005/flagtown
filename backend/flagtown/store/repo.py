@@ -1,0 +1,100 @@
+"""Repository: the only code that reads and writes the database."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from sqlalchemy import Engine, func
+from sqlmodel import Session, select
+
+from flagtown.personas.schema import Persona
+from flagtown.sim.stats import Outcome
+from flagtown.store.models import CitizenRow, DecisionRow, RunRow
+
+_JSON_FIELDS = {
+    "segments": "segments_json",
+    "items": "items_json",
+    "reason_tags": "reason_tags_json",
+    "usage": "usage_json",
+}
+
+
+class Repo:
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+
+    # ------------------------------------------------------------------ citizens
+
+    def upsert_citizens(self, people: list[Persona]) -> None:
+        with Session(self.engine) as session:
+            for p in people:
+                session.merge(
+                    CitizenRow(
+                        citizen_id=p.citizen_id,
+                        name=p.name,
+                        avatar_seed=p.avatar_seed,
+                        home_x=p.home_tile[0],
+                        home_y=p.home_tile[1],
+                        persona_version=p.traits.persona_version,
+                        traits_json=json.dumps(p.traits.model_dump(), ensure_ascii=False),
+                    )
+                )
+            session.commit()
+
+    def count_citizens(self) -> int:
+        with Session(self.engine) as session:
+            return session.exec(select(func.count()).select_from(CitizenRow)).one()
+
+    # ------------------------------------------------------------------ runs
+
+    def create_run(self, row: RunRow) -> None:
+        with Session(self.engine) as session:
+            session.add(row)
+            session.commit()
+
+    def update_run(self, run_id: str, **fields: Any) -> None:
+        with Session(self.engine) as session:
+            row = session.get(RunRow, run_id)
+            if row is None:
+                return
+            for key, value in fields.items():
+                setattr(row, key, value)
+            session.add(row)
+            session.commit()
+
+    def get_run(self, run_id: str) -> RunRow | None:
+        with Session(self.engine) as session:
+            return session.get(RunRow, run_id)
+
+    def list_runs(self, limit: int = 100) -> list[RunRow]:
+        with Session(self.engine) as session:
+            query = select(RunRow).order_by(RunRow.created_at.desc()).limit(limit)  # type: ignore[attr-defined]
+            return list(session.exec(query).all())
+
+    # ------------------------------------------------------------------ outcomes
+
+    def add_outcome(self, run_id: str, outcome: Outcome) -> None:
+        values = dict(outcome.__dict__)
+        for name, column in _JSON_FIELDS.items():
+            value = values.pop(name)
+            values[column] = (
+                None if value is None and name == "usage" else json.dumps(value, ensure_ascii=False)
+            )
+        with Session(self.engine) as session:
+            session.add(DecisionRow(run_id=run_id, **values))
+            session.commit()
+
+    def outcomes(self, run_id: str) -> list[Outcome]:
+        with Session(self.engine) as session:
+            rows = session.exec(
+                select(DecisionRow).where(DecisionRow.run_id == run_id).order_by(DecisionRow.id)  # type: ignore[arg-type]
+            ).all()
+        result = []
+        for row in rows:
+            values = row.model_dump(exclude={"id", "run_id"})
+            for name, column in _JSON_FIELDS.items():
+                raw = values.pop(column)
+                values[name] = json.loads(raw) if raw else ([] if name != "usage" else None)
+            result.append(Outcome(**values))
+        return result

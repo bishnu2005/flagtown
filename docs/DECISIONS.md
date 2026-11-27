@@ -194,3 +194,12 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
 - **Menu (B10):** both variants share identical items and prices, and the combo is ₹30 = ₹15 + ₹15. Only order and prominence differ, and the load note depends only on the network. 8 golden snapshots pin the text.
 - **Test fix, disclosed:** the chi-square helper in `tests/phase2/test_personas.py` divided by `log(0)` when the statistic was exactly 0. It now returns p = 1 there. No assertion changed.
 - **Live:** Flagsmith's engine matched our segment mirror for 9 identities, including the 40/41 boundary and case-sensitive mismatches.
+
+## D-021 Phases 4–6 run back to back; human checks batched — 2026-11-27 21:25 IST
+- **Context:** When confirming Gate 3 H1, the user wrote: through Phase 6, don't ask questions and do it on your own. Be strict with tests, wait only for anything sensitive, and continue with everything else.
+- **Decision:**
+  - Phases 4, 5 and 6 start one after another without waiting for "proceed".
+  - Each gate still runs in full: lint, every offline test from Phase 0 on, required live checks and the secret scan. A failing gate is fixed before moving on, and tests are never loosened.
+  - Human checks (Phase 4 H1/H2, Phase 5 H1, Phase 6 H1) can't be confirmed for the user. Their evidence is prepared, and they're presented together after Phase 6. Until then those gates show **PENDING** (automated and live checks all pass), and their phase commits are marked as such. The `phase-N-passed` tags wait for the confirmations.
+  - Still a hard stop: Production, secrets, anything that costs money, and irreversible actions.
+- **Live checks that needed a human hand:** Gate 5's banner flip is done by the live test itself through the Flagsmith CLI (a Development change, logged here). The user can still do the dashboard toggle for H1 later.
