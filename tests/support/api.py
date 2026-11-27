@@ -45,6 +45,7 @@ ROUTES_BY_PHASE: dict[int, set[tuple[str, str]]] = {
         ("GET", "/api/audit"),
     },
     7: {("GET", "/api/scenarios")},
+    8: {("GET", "/stall")},
 }
 
 

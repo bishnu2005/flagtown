@@ -1,0 +1,16 @@
+.git
+.env
+.env.*
+!.env.example
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+data/*.db
+data/*.db-*
+runs
+frontend/node_modules
+frontend/dist
+docs/screenshots
+.gate-state

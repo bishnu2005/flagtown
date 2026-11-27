@@ -37,6 +37,7 @@ Error codes include `validation_error` (422), `bad_request` (400), `not_found` /
 | `GET /api/world` | Festival banner and default language | `environment`: "development" / "production" / "calibration", default "development" | — | 200 `WorldResponse` |
 | `GET /api/stall/menu` | The visitor's menu (records the exposure) | `identifier`: string, required<br>`environment`: "development" / "production" / "calibration", required | — | 200 `MenuResponse` |
 | `POST /api/stall/cart` | Add to cart: sends add_to_cart | — | `CartRequest` | 200 `CartResponse` |
+| `GET /stall` | The calibration page for real people | — | — | 200 — |
 | `POST /api/mayor/brief/{run_id}` | Generate the Mayor's memo and proposals for a finished run | `use_llm`: boolean, default true | — | 201 `BriefResponse` |
 | `GET /api/mayor/memos/{memo_id}` | One memo | — | — | 200 `MemoOut` |
 | `GET /api/mayor/proposals` | Proposals, newest first | `status`: string or null<br>`run_id`: string or null | — | 200 `list[ProposalOut]` |
@@ -145,7 +146,7 @@ Request and response models, from the OpenAPI schema.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `cart_value_inr` | integer | yes |  |
-| `tracked` | boolean | yes |  |
+| `tracked` | boolean | yes | False when this visitor already converted (one per visitor) |
 
 ### `CitizenDecisionOut`
 

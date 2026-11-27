@@ -431,3 +431,21 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
 - **Gate 7's automated checks** (tests/phase7/test_official_run.py) read that frozen block and the official run's run.json, events and stored decisions. They check the frozen values, that the commit descends from the tag, exposures, an error rate under 3%, the flush (`run.json.flushed`), and that the banner stayed off and unchanged.
 - **The official run is variant-blind while it runs** (`--blind`). Nobody watches the race, and the pre-registered stopping rule (all 400, then flush) is followed.
 - **Timing:** the run starts after the UTC day rolls over (05:30 IST), so it fits LLM_DAILY_TOKEN_BUDGET without raising it.
+
+## D-032 Calibration page, one conversion per visitor, and Docker checked statically — 2026-11-28 03:06 IST
+- **The `/stall` page (B16)** is a server-rendered, mobile-first Jinja page (`stall/templates/stall.html`):
+  - It needs no external assets and no third-party requests. Its only script is a relative `fetch("/api/stall/cart")`.
+  - The environment is `STALL_ENVIRONMENT`: calibration by default, development for testing. The setting can't be production.
+  - The visitor gets an HttpOnly, SameSite=Lax cookie `ft_vid` (32 random hex characters). A cookie with the wrong shape is replaced, never used.
+  - The identifier is `ft-human-<first 12>`, with the trait `population=human` and nothing else.
+  - The exposure is recorded on render. The consent line says no personal data is collected and no payment is taken, and the page has no inputs or forms.
+- **One conversion per visitor:** the first cart post sends `add_to_cart` with the catalog value. Later posts return `tracked: false` and send no event.
+  - Why: each citizen makes one decision, and Flagsmith's `add_to_cart` is an occurrence metric. Several events per human would inflate the human rate and make it incomparable. It would also make `results fetch` refuse the payload (sum > n).
+  - The memory of who converted is per process. A restart forgets it, which is a documented limit.
+- **Docker:**
+  - The Dockerfile uses python:3.12-slim and uv 0.13.10 pinned, runs `uv sync --frozen --no-dev`, and runs as a non-root user (uid 10001).
+  - Its defaults come from `.env.example`; secrets come from environment variables. It has a health check on `/api/health` and `CMD flagtown serve`.
+  - `.dockerignore` keeps `.env`, databases, `runs/` and `node_modules` out of the image.
+  - `docker-compose.yml` uses the user's `.env` plus named volumes.
+- **Gate 8's image build is an allowed skip** (`scripts/gates.yaml`, with its reason). Docker is installed, but the user asked that nothing outside the project folder be changed, and a build writes into Docker's storage. The Dockerfile and Compose file are checked statically instead, and `docs/DEPLOY.md` gives the build command.
+- **docs/DEPLOY.md** covers the Cloudflare quick tunnel, Docker and Compose, Render and Railway (with the ephemeral SQLite noted), and the Calibration setup.

@@ -14,9 +14,13 @@ The rules keep synthetic citizens and real humans apart (A6):
 from __future__ import annotations
 
 import re
+import uuid
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
+from fastapi.responses import HTMLResponse
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pydantic import BaseModel, Field
 
 from flagtown.config import FlagsmithEnv
@@ -24,6 +28,7 @@ from flagtown.core.errors import ConfigError, FlagTownError, IntegrityError
 from flagtown.flags.gateway import FlagsmithGateway
 
 router = APIRouter(prefix="/api/stall", tags=["stall"])
+page_router = APIRouter(tags=["stall"])
 
 HUMAN_ID = re.compile(r"^ft-human-[a-z0-9]{12}$")
 IDENTIFIER_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
@@ -62,7 +67,7 @@ class CartRequest(BaseModel):
 
 class CartResponse(BaseModel):
     cart_value_inr: int
-    tracked: bool
+    tracked: bool = Field(description="False when this visitor already converted (one per visitor)")
 
 
 def _traits_for(identifier: str, environment: str) -> dict[str, Any]:
@@ -135,5 +140,76 @@ async def add_to_cart(body: CartRequest, request: Request) -> CartResponse:
         )
         request.app.state.stall_exposed.add(key)
     value = scenario.cart_value(body.items)
+    if key in request.app.state.stall_converted:
+        # One conversion per visitor (D-032), like one decision per citizen: later adds change
+        # the cart but send no second event.
+        return CartResponse(cart_value_inr=value, tracked=False)
     await gateway.track_event(body.identifier, scenario.experiment.metric_event, value=value)
+    request.app.state.stall_converted.add(key)
     return CartResponse(cart_value_inr=value, tracked=True)
+
+
+# ---------------------------------------------------------------------- the calibration page (B16)
+
+VISITOR_COOKIE = "ft_vid"
+VISITOR_ID = re.compile(r"^[0-9a-f]{32}$")
+CONSENT = "Hackathon experiment · no personal data collected · no payment taken"
+_templates = Environment(
+    loader=FileSystemLoader(Path(__file__).resolve().parents[1] / "stall" / "templates"),
+    autoescape=select_autoescape(["html"]),
+)
+
+
+@page_router.get(
+    "/stall", response_class=HTMLResponse, summary="The calibration page for real people"
+)
+async def stall_page(request: Request) -> HTMLResponse:
+    """Real people see the menu Flagsmith assigns them (B16).
+
+    - The environment is STALL_ENVIRONMENT: Calibration, or Development for testing, never
+      Production (A6).
+    - A random `ft_vid` cookie names the visitor; their identifier is `ft-human-<12 chars>`,
+      with the trait `population=human`.
+    - The exposure is recorded on render. Add buttons call POST /api/stall/cart.
+    - Nothing personal is asked for or stored, and no payment is taken.
+    """
+    settings = request.app.state.settings
+    environment = settings.stall_environment
+    vid = request.cookies.get(VISITOR_COOKIE, "")
+    fresh = not VISITOR_ID.match(vid)
+    if fresh:
+        vid = uuid.uuid4().hex
+    identifier = f"ft-human-{vid[:12]}"
+    traits = _traits_for(identifier, environment)
+    gateway = _gateway(request, environment)
+    scenario = request.app.state.runs.scenario
+    flags = await gateway.get_identity_flags(identifier, traits)
+    assignment = await gateway.get_experiment_flag(  # the exposure
+        identifier, traits, feature=scenario.experiment.flag, variants=scenario.variants
+    )
+    request.app.state.stall_exposed.add((environment, identifier))
+    variant = assignment.variant if assignment.variant in scenario.variants else scenario.control
+    banner = flags.festival_banner.text if flags.festival_banner.enabled else None
+    language = flags.menu_language
+    page = scenario.render(variant, language=language, banner_text=banner, network="4g")
+    html = _templates.get_template("stall.html").render(
+        title=scenario.text(scenario.spec.page.title, language),
+        language=language,
+        consent=CONSENT,
+        banner=banner,
+        currency=scenario.spec.page.currency,
+        sections=page.menu["sections"],
+        visit={
+            "identifier": identifier,
+            "environment": environment,
+            "currency": scenario.spec.page.currency,
+            "added": "Added to your cart",
+            "failed": "That didn't work, please try again",
+        },
+    )
+    response = HTMLResponse(html)
+    if fresh:
+        response.set_cookie(
+            VISITOR_COOKIE, vid, max_age=60 * 60 * 24 * 365, httponly=True, samesite="lax"
+        )
+    return response

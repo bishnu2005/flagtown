@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<style>
+  :root { color-scheme: light dark; --ink: #1d1a16; --muted: #6b6258; --paper: #fbf7f1; --card: #ffffff; --line: #e7dfd3; --accent: #b4531f; --ok: #2f7d4f; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #f3ede4; --muted: #b3a998; --paper: #17140f; --card: #221e18; --line: #3a332a; --accent: #e3824b; --ok: #6cc093; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 34rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
+  .note { margin: 0 0 1rem; font-size: 0.8rem; color: var(--muted); }
+  .banner { margin: 0 0 1rem; padding: 0.6rem 0.8rem; border-radius: 0.6rem; background: var(--card); border: 1px solid var(--line); }
+  h1 { margin: 0 0 1rem; font-size: 1.3rem; letter-spacing: 0.02em; }
+  h2 { margin: 1.4rem 0 0.5rem; font-size: 1rem; color: var(--muted); }
+  section.featured { padding: 0.2rem 0.9rem 0.6rem; border: 2px solid var(--accent); border-radius: 0.9rem; background: var(--card); }
+  section.featured h2 { color: var(--accent); }
+  .item { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .item span { display: block; font-size: 0.85rem; color: var(--muted); }
+  .buy { display: flex; align-items: center; gap: 0.6rem; white-space: nowrap; }
+  .price { font-variant-numeric: tabular-nums; }
+  button { font: inherit; padding: 0.45rem 0.9rem; border: 0; border-radius: 0.6rem; background: var(--accent); color: #fff; cursor: pointer; min-height: 2.5rem; }
+  button[disabled] { opacity: 0.6; cursor: default; }
+  .status { min-height: 1.5rem; margin-top: 1.2rem; color: var(--ok); }
+</style>
+</head>
+<body>
+<main>
+  <p class="note">{{ consent }}</p>
+  {% if banner %}<p class="banner">{{ banner }}</p>{% endif %}
+  <h1>{{ title }}</h1>
+  {% for section in sections %}
+  <section class="{{ 'featured' if section.id == 'featured' else 'section' }}" data-section="{{ section.id }}">
+    <h2>{{ section.title }}</h2>
+    {% for item in section['items'] %}
+    <div class="item">
+      <div><strong>{{ item.name }}</strong><span>{{ item.description }}</span></div>
+      <div class="buy"><span class="price">{{ currency }}{{ item.price_inr }}</span><button type="button" data-item="{{ item.id }}" data-price="{{ item.price_inr }}">{{ item.cta }}</button></div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+  <p class="status" role="status" aria-live="polite"></p>
+</main>
+<script>
+  const visit = {{ visit | tojson }};
+  const status = document.querySelector(".status");
+  document.querySelectorAll("button[data-item]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      try {
+        const response = await fetch("/api/stall/cart", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ identifier: visit.identifier, environment: visit.environment, items: [button.dataset.item] }),
+        });
+        const body = await response.json();
+        status.textContent = response.ok ? visit.added + " · " + visit.currency + body.cart_value_inr : visit.failed;
+      } catch (error) {
+        status.textContent = visit.failed;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  });
+</script>
+</body>
+</html>

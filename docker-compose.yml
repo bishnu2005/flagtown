@@ -1,0 +1,20 @@
+# Run FlagTown in a container: `docker compose up --build`, then open http://localhost:8000/stall.
+# Secrets come from your .env (git-ignored). The database and recordings live in named volumes.
+services:
+  flagtown:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file: .env
+    environment:
+      API_HOST: 0.0.0.0
+      DATABASE_URL: sqlite:////app/var/flagtown.db
+      RUNS_DIR: /app/runs
+    volumes:
+      - flagtown-var:/app/var
+      - flagtown-runs:/app/runs
+    restart: unless-stopped
+
+volumes:
+  flagtown-var:
+  flagtown-runs:

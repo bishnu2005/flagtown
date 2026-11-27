@@ -63,6 +63,7 @@ def create_app(
     app.state.world = world_service
     app.state.mayor = mayor_service
     app.state.stall_exposed = set()  # (environment, identifier) pairs exposed via /api/stall/menu
+    app.state.stall_converted = set()  # visitors whose one conversion was sent (D-032)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
@@ -75,6 +76,7 @@ def create_app(
     app.include_router(runs.router)
     app.include_router(world.router)
     app.include_router(stall.router)
+    app.include_router(stall.page_router)
     app.include_router(mayor.router)
     app.include_router(ws.router)
     return app
