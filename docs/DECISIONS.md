@@ -239,3 +239,28 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
   2. **Render fingerprint:** `prompt_render_sha256` is the sha256 of every message all 400 citizens would get, for both variants (each citizen's own language and network, banner off). It goes into `run.json`. Resuming a paused run requires it to match, and a missing record counts as a mismatch. Phase 7 freezes it in `docs/EXPERIMENT.md` alongside `prompt_sha256`.
   3. **Over-budget carts are measured, never corrected.** A6 says decisions come only from the LLM, so the server doesn't reject or repair a cart that exceeds the budget. Phase 5 stats report the over-budget cart count per variant as a data-quality figure. The Phase 4 evidence file flags each one.
 - **Consequences:** if a run's citizens overspend often, that's reported as a limitation of LLM citizens and not hidden.
+
+## D-025 Phase 5 API, world flags and sample — 2026-11-27 22:10 IST
+- **World poller only during runs.** Each run polls its environment's flags every `WORLD_POLL_INTERVAL_S` (3 s) and stops when the run ends. A server that polled while idle would make about 29,000 Flagsmith requests a day per environment.
+  - `GET /api/world` serves the active run's poller state. With no run active, it does one read, cached for one interval.
+  - `flagtown world watch` runs the same poller from the terminal. That's for the Gate 5 human check, and it spends no LLM tokens.
+  - Banner changes become `world.flags_changed` events, and go into `run.json` (`world.initial`, `world.changes`). A change outside Development logs `world.banner_changed_outside_development`. Gate 7 can check the official run had none.
+  - Citizens still read the banner from their own identity flags, so the page they decide on is exactly what Flagsmith served them.
+- **Gate 5 live check:**
+  - A real Development run with a no-LLM stub decider (every citizen leaves). The test flips `stall_festival_banner` through `flagsmith flag update <flag> --enable|--disable --yes` (verified with `--help`), waits up to 10 s for the event on the run's stream, then reverts and waits again.
+  - Production toggles through this helper raise `IntegrityError` unless the caller has typed approval (A5).
+  - The run's database and recording go to a temp folder.
+- **Storefront API and A6:**
+  - `/api/stall/menu` and `/api/stall/cart` refuse Production, which is the synthetic-only official experiment.
+  - In Calibration they accept only `ft-human-<12 chars>` identifiers, with trait `population=human`.
+  - Development accepts any well-formed identifier.
+  - A cart for an identity this server hasn't exposed yet records the exposure first, since Flagsmith only counts conversions after one.
+  - Cart values always come from the catalog.
+- **API shapes:**
+  - Lists are pages: `{total, limit, offset, …}`.
+  - The decision detail adds `menu`: the menu JSON re-rendered from the stored variant, language and banner, so the UI can draw what the citizen saw without touching Flagsmith.
+  - `POST /flagsmith-result` validates the result: conversions ≤ exposures, rates and win probabilities between 0 and 1, low ≤ high, known variants only.
+- **Stats:** `quality.over_budget_carts` per variant (D-024).
+- **docs/API.md** is generated from the OpenAPI schema plus `core/events.EVENT_TYPES` (`make api-docs`), and Gate 5 diffs it. FastAPI 0.165 keeps included routers as `_IncludedRouter` wrappers, so routes are found by walking `original_router.routes`.
+- **Sample:** `samples/demo-run/` is the Phase 4 live Development run `run_20261127-1615_dev_6tlh` (20 real LLM citizens, 164 events). WS replay and `flagtown replay` fall back to `samples/` when `runs/` doesn't have the run, so a fresh clone can replay it.
+- **Dev dependency:** `httpx2==2.16.2`, the transport Starlette's TestClient prefers. It used to come in through `openai` (D-022).

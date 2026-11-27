@@ -1,0 +1,38 @@
+{
+  "run_id": "run_20261127-1615_dev_6tlh",
+  "environment": "development",
+  "mode": "live",
+  "status": "completed",
+  "population_size": 20,
+  "model": "qwen/qwen3.8-27b",
+  "prompt_version": "citizen-v1",
+  "created_at": "2026-11-27T16:15:52.214446Z",
+  "started_at": "2026-11-27T16:15:52.235066Z",
+  "ended_at": "2026-11-27T16:17:55.936461Z",
+  "scenario": "kulhad_corner",
+  "config": {
+    "spawn_interval_ms": 350,
+    "stats_interval_s": 2.0,
+    "metric_event": "add_to_cart",
+    "experiment_flag": "stall_menu_layout",
+    "llm_provider": "groq",
+    "llm_max_tokens": 300
+  },
+  "temperature": 0.7,
+  "prompt_sha256": "a05394e17e4981b22aa3ee0e640fb205d776e8829a99376cde5432114389becc",
+  "prompt_render_sha256": "9e1f9b81fbc14c637b2883324a696dc79948f4098ff7272016ff61c728239ea4",
+  "persona_file": "personas.v1.json",
+  "persona_sha256": "c8a45c9e4a56cdcfabf78e6151bfc1cc737c74ca776ae05335bc649417278e18",
+  "git_sha": "7638fb0",
+  "resumed": false,
+  "error": null,
+  "totals": {
+    "citizens": 20,
+    "assigned": 20,
+    "decided": 20,
+    "conversions": 15,
+    "errors": 0,
+    "excluded": 0,
+    "untracked_conversions": 0
+  }
+}

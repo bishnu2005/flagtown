@@ -61,7 +61,9 @@ def snapshot_from_store(manager: RunManager, run_id: str) -> dict[str, Any] | No
                 "started_at": row.started_at,
                 "ended_at": row.ended_at,
             },
-            "stats": compute_stats(outcomes),
+            "stats": compute_stats(
+                outcomes, variants=manager.scenario.variants, budgets=manager.budgets
+            ),
             "decisions": [
                 {
                     "citizen_id": o.citizen_id,
@@ -88,7 +90,7 @@ async def run_stream(
     await websocket.accept()
     try:
         if replay:
-            path = manager.recording_path(run_id)
+            path = manager.replay_path(run_id)  # runs/ first, then the committed samples/
             if not path.exists():
                 await _refuse(
                     websocket, run_id, "run_not_found", f"No recording for {run_id}.", 4404

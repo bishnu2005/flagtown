@@ -23,10 +23,10 @@ import httpx
 
 from flagtown.config import FLAGSMITH_ENVS, FlagsmithEnv, Settings
 from flagtown.core.redact import mask, mask_secrets
+from flagtown.experiment import EXPERIMENT_NAME
 from flagtown.flags.gateway import CONTROL_VALUE, TREATMENT_VALUE
 
 ICONS = {"ok": "✅", "todo": "⏳", "warn": "⚠️", "fail": "❌"}
-EXPERIMENT_NAME = "Combo-first menu"
 SEGMENTS = ("budget_students", "slow_network", "hindi_readers")
 # Three test identities with boundary values: budget 40 is in budget_students, 41 is not.
 SEGMENT_CASES: list[tuple[str, dict[str, Any], set[str]]] = [

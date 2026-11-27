@@ -10,7 +10,7 @@ ARGS ?=
 SIZE ?= 20
 MODE ?= mock
 
-.PHONY: help setup dev test lint fmt gate doctor run-dev
+.PHONY: help setup dev test lint fmt gate doctor run-dev api-docs
 
 help: ## List the make targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-8s %s\n", $$1, $$2}'
@@ -44,3 +44,6 @@ doctor: ## Check config, keys and tools: make doctor [ARGS="--env development"]
 
 run-dev: ## Run a simulation in Development: make run-dev [SIZE=20] [MODE=mock|live]
 	uv run flagtown run --env development --size $(SIZE) --mode $(MODE)
+
+api-docs: ## Regenerate docs/API.md from the OpenAPI schema (Gate 5 checks it's current)
+	uv run python scripts/gen_api_docs.py

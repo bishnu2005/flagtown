@@ -252,10 +252,10 @@ def replay(
     """Re-stream a recorded run in the terminal. Never calls Flagsmith or the LLM."""
     import asyncio
 
-    from flagtown.sim.replay import replay_events
+    from flagtown.sim.replay import find_recording, replay_events
 
     settings = _load_or_exit()
-    path = Path(settings.runs_dir) / run_id / "events.jsonl"
+    path = find_recording(Path(settings.runs_dir), run_id)  # runs/, then samples/
     if not path.exists():
         console.print(f"[red]No recording at {path}[/]")
         raise typer.Exit(1)
@@ -273,6 +273,131 @@ def replay(
     except ValueError as exc:
         console.print(f"[red]{exc}[/]")
         raise typer.Exit(2) from None
+
+
+@app.command("export-sample")
+def export_sample_cmd(
+    run_id: Annotated[str, typer.Argument(help="A finished run in runs/.")],
+    to: Annotated[Path, typer.Option("--to", help="Where to write the sample.")] = Path(
+        "samples/demo-run"
+    ),
+    force: Annotated[bool, typer.Option(help="Replace an existing sample.")] = False,
+) -> None:
+    """Copy a finished recording into samples/ (checked first) so it can be committed."""
+    from flagtown.sim.export import export_sample
+
+    settings = _load_or_exit()
+    try:
+        result = export_sample(Path(settings.runs_dir) / run_id, to, force=force)
+    except FlagTownError as exc:
+        console.print(f"[bold red]Not exported:[/] {exc}")
+        raise typer.Exit(1) from None
+    console.print(
+        f"Exported {result.run_id}: {result.events} events → {result.dest}/ "
+        "(events.jsonl, run.json, README.md)"
+    )
+
+
+world_app = typer.Typer(help="World flags: the festival banner (B12).", no_args_is_help=True)
+app.add_typer(world_app, name="world")
+
+
+@world_app.command("show")
+def world_show(
+    env: Annotated[str, typer.Option("--env", help="development, production or calibration.")] = (
+        "development"
+    ),
+) -> None:
+    """Read the environment's festival banner and default menu language once."""
+    import asyncio
+
+    from flagtown.flags.gateway import GatewayRegistry
+    from flagtown.flags.world import state_from
+
+    _check_env(env)
+    settings = _load_or_exit()
+
+    async def main() -> None:
+        registry = GatewayRegistry(settings)
+        try:
+            flags = await registry.get(env).get_environment_flags()  # type: ignore[arg-type]
+            console.print_json(data=state_from(env, flags).to_json())
+        finally:
+            await registry.close_all()
+
+    try:
+        asyncio.run(main())
+    except (FlagTownError, ConfigError) as exc:
+        console.print(f"[bold red]Stopped:[/] {exc}")
+        raise typer.Exit(1) from None
+
+
+@world_app.command("watch")
+def world_watch(
+    env: Annotated[str, typer.Option("--env", help="development, production or calibration.")] = (
+        "development"
+    ),
+    interval: Annotated[
+        float | None, typer.Option(help="Seconds between polls (default WORLD_POLL_INTERVAL_S).")
+    ] = None,
+) -> None:
+    """Poll the banner and print each `world.flags_changed` event until Ctrl-C.
+
+    It's the same poller a run uses. Toggle stall_festival_banner in the Flagsmith dashboard
+    while this runs, and the event appears within a poll interval. It spends no LLM tokens.
+    """
+    import asyncio
+    import json as json_module
+
+    from flagtown.core.clock import iso_now
+    from flagtown.flags.gateway import GatewayRegistry
+    from flagtown.flags.world import WorldPoller
+
+    _check_env(env)
+    settings = _load_or_exit()
+    seq = 0
+
+    def printed(old, new) -> None:
+        nonlocal seq
+        seq += 1
+        event = {
+            "seq": seq,
+            "type": "world.flags_changed",
+            "run_id": None,
+            "ts": iso_now(),
+            "citizen_id": None,
+            "data": {"festival_banner": new.banner_json()},
+        }
+        console.print(json_module.dumps(event, ensure_ascii=False))
+
+    async def main() -> None:
+        registry = GatewayRegistry(settings)
+        poller = WorldPoller(
+            env,
+            registry.get(env),  # type: ignore[arg-type]
+            interval or settings.world_poll_interval_s,
+            on_change=printed,
+        )
+        try:
+            state = await poller.poll_once()
+            console.print(
+                f"Watching {env} every {poller.interval_s:g} s (Ctrl-C to stop). Now: "
+                f"banner {'ON' if state.festival_banner.enabled else 'off'} "
+                f"({state.festival_banner.text!r}), menu language {state.menu_language_default}."
+            )
+            poller.start()
+            await asyncio.Event().wait()
+        finally:
+            await poller.stop()
+            await registry.close_all()
+
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        console.print("Stopped watching.")
+    except (FlagTownError, ConfigError) as exc:
+        console.print(f"[bold red]Stopped:[/] {exc}")
+        raise typer.Exit(1) from None
 
 
 personas_app = typer.Typer(help="The 400 synthetic citizens (B9).", no_args_is_help=True)

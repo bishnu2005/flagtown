@@ -6,11 +6,14 @@ Definitions (they mirror what Flagsmith counts):
 - conversions: decisions to add to cart. conversion_rate = conversions / exposures.
 - errors: enrolled citizens whose decision failed. They're never turned into decisions.
 - excluded: citizens Flagsmith didn't enrol (no variant).
+- quality.over_budget_carts (D-024): conversions whose cart costs more than the citizen's own
+  budget. They're counted, never corrected; it's a data-quality figure for LLM citizens.
 """
 
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from statistics import mean
 from typing import Any, Literal
@@ -74,12 +77,25 @@ def _variant_block(rows: list[Outcome], variant: str) -> dict[str, Any]:
     }
 
 
+def _over_budget(
+    rows: list[Outcome], variant: str, budgets: Mapping[str, int] | None
+) -> int | None:
+    if budgets is None:
+        return None
+    return sum(
+        r.converted and r.variant == variant and r.cart_value_inr > budgets.get(r.citizen_id, 10**9)
+        for r in rows
+    )
+
+
 def compute_stats(
     outcomes: list[Outcome],
     *,
     segment: str | None = None,
     variants: tuple[str, ...] = DEFAULT_VARIANTS,
+    budgets: Mapping[str, int] | None = None,
 ) -> dict[str, Any]:
+    """The local-mirror stats. `budgets` (citizen_id → ₹) enables the over-budget count."""
     rows = [r for r in outcomes if segment is None or segment in r.segments]
     decided = [r for r in rows if r.status == "decided"]
     by_segment = {"all": rows, **{s: [r for r in rows if s in r.segments] for s in SEGMENTS}}
@@ -111,4 +127,5 @@ def compute_stats(
         },
         "top_reasons": top_reasons,
         "guardrail": {"felt_pushy_rate": pushy},
+        "quality": {"over_budget_carts": {v: _over_budget(rows, v, budgets) for v in variants}},
     }

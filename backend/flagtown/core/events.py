@@ -25,6 +25,27 @@ from flagtown.core.clock import iso_now
 RECENT_DECISIONS = 50
 QUEUE_LIMIT = 10_000
 
+# Every event type on WS /ws/runs/{run_id} (B13), with what its `data` holds. docs/API.md is
+# generated from this table.
+EVENT_TYPES: dict[str, str] = {
+    "snapshot": "Sent first on connect: `{run, stats, decisions}` (run info, current stats, last 50 decisions)",
+    "run.started": "`{environment, population_size, mode, model, prompt_version}` (+ `resumed`, `remaining` on a resume)",
+    "citizen.spawned": "`{name, avatar_seed, home_tile, traits_summary: {occupation, age_band, budget_inr, network, preferred_language}}`",
+    "citizen.assigned": "`{variant, language, banner_text}`",
+    "citizen.thinking": "`{glance_thought}`",
+    "citizen.decided": "`{decision, items, cart_value_inr, final_thought, reason_tags, confidence, latency_ms}`",
+    "citizen.left": "`{}`",
+    "citizen.error": "`{stage, message}`: stage is assign, decide, validate, track or budget",
+    "citizen.excluded": "`{reason}`: Flagsmith didn't enrol this identity",
+    "stats.updated": "The run's stats (same shape as GET /api/runs/{run_id}/stats, without `flagsmith_result`), about every 2 s",
+    "world.flags_changed": "`{festival_banner: {enabled, text}}`",
+    "run.completed": "`{totals, status}`: status is completed, stopped or paused",
+    "run.failed": "`{message}`",
+    "mayor.memo_ready": "`{memo_id}`",
+    "proposal.created": "`{proposal}`",
+    "proposal.updated": "`{proposal}`",
+}
+
 
 class RunChannel:
     def __init__(self, run_id: str, recording: Path | None = None) -> None:

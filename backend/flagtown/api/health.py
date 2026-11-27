@@ -1,4 +1,4 @@
-"""GET /api/health: liveness, plus which keys are configured (never the keys themselves)."""
+"""GET /api/health (liveness, and which keys are configured, never the keys) and GET /api/config."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from flagtown import __version__, git_sha
 from flagtown.config import FLAGSMITH_ENVS, Settings
+from flagtown.experiment import EXPERIMENT_NAME, HYPOTHESIS, ROLLOUT_PERCENT, SPLIT, VARIANTS
 
 router = APIRouter(prefix="/api", tags=["health"])
 
@@ -51,5 +52,103 @@ def get_health(request: Request) -> HealthResponse:
             provider=settings.llm_provider,
             model=settings.llm_model,
             configured=settings.llm_configured,
+        ),
+    )
+
+
+class VariantInfo(BaseModel):
+    value: str
+    flagsmith_key: str
+    role: Literal["control", "treatment"]
+    description: str
+
+
+class ExperimentInfo(BaseModel):
+    name: str
+    hypothesis: str
+    flag: str
+    metric_event: str
+    variants: list[VariantInfo]
+    split: str
+    rollout_percent: int
+
+
+class FlagKeys(BaseModel):
+    experiment: str
+    festival_banner: str
+    menu_language: str
+
+
+class PromptInfo(BaseModel):
+    version: str
+    sha256: str
+    render_sha256: str
+
+
+class LlmInfo(BaseModel):
+    provider: str
+    model: str | None
+    temperature: float
+
+
+class PopulationInfo(BaseModel):
+    default_size: int
+    seed: int
+    persona_file: str
+    sha256: str
+
+
+class ConfigResponse(BaseModel):
+    environments: list[str]
+    scenario: str
+    experiment: ExperimentInfo
+    flags: FlagKeys
+    segments: list[str]
+    prompt: PromptInfo
+    llm: LlmInfo
+    population: PopulationInfo
+
+
+@router.get("/config", response_model=ConfigResponse, summary="Experiment, flags, prompt and model")
+def get_config(request: Request) -> ConfigResponse:
+    from flagtown.agents.prompt import CitizenPrompt
+    from flagtown.personas.generator import DEFAULT_PATH
+    from flagtown.sim.runner import persona_file_sha256
+    from flagtown.sim.segments import SEGMENTS
+
+    settings: Settings = request.app.state.settings
+    runs = request.app.state.runs
+    prompt = CitizenPrompt.load()
+    return ConfigResponse(
+        environments=list(FLAGSMITH_ENVS),
+        scenario=runs.scenario.key,
+        experiment=ExperimentInfo(
+            name=EXPERIMENT_NAME,
+            hypothesis=HYPOTHESIS,
+            flag=settings.flagsmith_experiment_flag,
+            metric_event=settings.flagsmith_metric_event,
+            variants=[VariantInfo(**v.__dict__) for v in VARIANTS],
+            split=SPLIT,
+            rollout_percent=ROLLOUT_PERCENT,
+        ),
+        flags=FlagKeys(
+            experiment=settings.flagsmith_experiment_flag,
+            festival_banner=settings.flagsmith_festival_flag,
+            menu_language=settings.flagsmith_language_flag,
+        ),
+        segments=list(SEGMENTS),
+        prompt=PromptInfo(
+            version=prompt.version, sha256=prompt.sha256, render_sha256=runs.prompt_render_sha256
+        ),
+        llm=LlmInfo(
+            provider=settings.llm_provider,
+            model=settings.llm_model,
+            temperature=settings.llm_temperature,
+        ),
+        population=PopulationInfo(
+            default_size=settings.sim_default_population,
+            seed=settings.sim_seed,
+            persona_file=DEFAULT_PATH.name,
+            sha256=persona_file_sha256(),
         ),
     )

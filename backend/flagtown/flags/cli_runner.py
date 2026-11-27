@@ -75,3 +75,51 @@ def run_cli(
     except subprocess.TimeoutExpired:
         return CliResult(command, 124, "", f"timed out after {timeout:.0f}s")
     return CliResult(command, proc.returncode, mask_secrets(proc.stdout), mask_secrets(proc.stderr))
+
+
+def environment_client_key(settings: Settings, environment: str) -> str:
+    """The client-side key the CLI's `--environment` needs, looked up by name (D-012)."""
+    from flagtown.core.errors import ConfigError
+    from flagtown.flags.admin import AdminApi
+
+    api = AdminApi(settings)
+    try:
+        key = api.environment_key(environment.capitalize())
+    finally:
+        api.close()
+    if not key:
+        raise ConfigError(
+            f"No Flagsmith environment named {environment.capitalize()} in project "
+            f"{settings.flagsmith_project_id} (MT-03)."
+        )
+    return key
+
+
+def flag_toggle_args(feature: str, enabled: bool) -> list[str]:
+    """`flagsmith flag update <feature> --enable|--disable --yes` (verified with --help)."""
+    return ["flag", "update", feature, "--enable" if enabled else "--disable", "--yes"]
+
+
+def set_flag_enabled(
+    settings: Settings,
+    environment: str,
+    feature: str,
+    enabled: bool,
+    *,
+    allow_production: bool = False,
+) -> CliResult:
+    """Turn a flag's environment default on or off through the Flagsmith CLI.
+
+    Production is refused unless the caller has the user's typed approval (A5, B15).
+    """
+    if environment == "production" and not allow_production:
+        from flagtown.core.errors import IntegrityError
+
+        raise IntegrityError(
+            "Changing a Production flag needs the user's typed approval (A5); this call had none."
+        )
+    return run_cli(
+        flag_toggle_args(feature, enabled),
+        settings,
+        environment_key=environment_client_key(settings, environment),
+    )

@@ -23,18 +23,12 @@ from typing import Any
 
 from flagtown.config import FlagsmithEnv, Settings
 from flagtown.core.errors import FlagTownError
+from flagtown.experiment import EXPERIMENT_NAME, HYPOTHESIS
 from flagtown.flags import sdk_gateway
 from flagtown.flags.admin import AdminApi
 from flagtown.flags.cli_runner import run_cli
 from flagtown.flags.gateway import CONTROL_VALUE, DEFAULT_BANNER_TEXT, TREATMENT_VALUE
 
-EXPERIMENT_NAME = "Combo-first menu"
-HYPOTHESIS = (
-    'If Kulhad Corner\'s menu leads with a featured, one-tap "Chai + Samosa ₹30" combo instead '
-    "of listing items à la carte, more visitors will add something to their cart, because one "
-    "bundled decision takes less effort than combining items — especially for budget-conscious "
-    "and time-pressed visitors."
-)
 SEGMENT_RULES: dict[str, dict[str, Any]] = {
     "budget_students": {
         "type": "ALL",

@@ -11,7 +11,7 @@ from sqlmodel import Session, select
 
 from flagtown.personas.schema import Persona
 from flagtown.sim.stats import Outcome
-from flagtown.store.models import CitizenRow, DecisionRow, RunRow
+from flagtown.store.models import CitizenRow, DecisionRow, FlagsmithResultRow, RunRow
 
 _JSON_FIELDS = {
     "segments": "segments_json",
@@ -105,16 +105,53 @@ class Repo:
                 total += int(json.loads(raw).get("total_tokens", 0) or 0)
         return total
 
+    @staticmethod
+    def _outcome(row: DecisionRow) -> Outcome:
+        values = row.model_dump(exclude={"id", "run_id"})
+        for name, column in _JSON_FIELDS.items():
+            raw = values.pop(column)
+            values[name] = json.loads(raw) if raw else ([] if name != "usage" else None)
+        return Outcome(**values)
+
+    def outcome(self, run_id: str, citizen_id: str) -> Outcome | None:
+        with Session(self.engine) as session:
+            row = session.exec(
+                select(DecisionRow).where(
+                    DecisionRow.run_id == run_id, DecisionRow.citizen_id == citizen_id
+                )
+            ).first()
+        return None if row is None else self._outcome(row)
+
+    def citizen_history(self, citizen_id: str) -> list[tuple[RunRow, Outcome]]:
+        """Every decision this citizen made, with its run, newest run first."""
+        with Session(self.engine) as session:
+            rows = session.exec(
+                select(DecisionRow, RunRow)
+                .where(DecisionRow.citizen_id == citizen_id, DecisionRow.run_id == RunRow.run_id)
+                .order_by(RunRow.created_at.desc())  # type: ignore[attr-defined]
+            ).all()
+        return [(run, self._outcome(decision)) for decision, run in rows]
+
+    # ------------------------------------------------------------------ flagsmith results
+
+    def add_flagsmith_result(self, row: FlagsmithResultRow) -> FlagsmithResultRow:
+        with Session(self.engine) as session:
+            session.add(row)
+            session.commit()
+            session.refresh(row)
+            return row
+
+    def latest_flagsmith_result(self, run_id: str) -> FlagsmithResultRow | None:
+        with Session(self.engine) as session:
+            return session.exec(
+                select(FlagsmithResultRow)
+                .where(FlagsmithResultRow.run_id == run_id)
+                .order_by(FlagsmithResultRow.id.desc())  # type: ignore[union-attr]
+            ).first()
+
     def outcomes(self, run_id: str) -> list[Outcome]:
         with Session(self.engine) as session:
             rows = session.exec(
                 select(DecisionRow).where(DecisionRow.run_id == run_id).order_by(DecisionRow.id)  # type: ignore[arg-type]
             ).all()
-        result = []
-        for row in rows:
-            values = row.model_dump(exclude={"id", "run_id"})
-            for name, column in _JSON_FIELDS.items():
-                raw = values.pop(column)
-                values[name] = json.loads(raw) if raw else ([] if name != "usage" else None)
-            result.append(Outcome(**values))
-        return result
+        return [self._outcome(row) for row in rows]

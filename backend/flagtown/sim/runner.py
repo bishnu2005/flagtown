@@ -14,6 +14,8 @@
   - A resume is refused if the model or prompt has changed.
 - Integrity (A6): mock runs (and the mock provider) are refused outside Development, before
   anything is created.
+- World flags (B12): each run polls its environment's festival banner while it's active. A
+  change becomes a `world.flags_changed` event and is recorded in run.json.
 """
 
 from __future__ import annotations
@@ -43,9 +45,11 @@ from flagtown.core.redact import mask_secrets
 from flagtown.core.scenario import Scenario
 from flagtown.flags.fake_gateway import FakeGateway
 from flagtown.flags.gateway import FlagsmithGateway, GatewayRegistry
+from flagtown.flags.world import WorldPoller, WorldState
 from flagtown.personas.generator import DEFAULT_PATH, load_personas
 from flagtown.personas.schema import Persona
 from flagtown.sim.engine import RunContext, visit
+from flagtown.sim.replay import find_recording
 from flagtown.sim.stats import Outcome, compute_stats
 from flagtown.stall.scenario import KULHAD_CORNER
 from flagtown.store.models import RunRow
@@ -91,13 +95,19 @@ class Run:
     error: str | None = None
     resumed: bool = False
     budget_hit: bool = False
+    budgets: dict[str, int] = field(default_factory=dict)  # citizen_id → ₹, for the stats
+    world: WorldPoller | None = None
+    world_initial: dict[str, Any] | None = None
+    world_changes: list[dict[str, Any]] = field(default_factory=list)
     outcomes: list[Outcome] = field(default_factory=list)
     inflight: set[asyncio.Task[None]] = field(default_factory=set)
     stop_event: asyncio.Event = field(default_factory=asyncio.Event)
     task: asyncio.Task[None] | None = None
 
     def stats(self, segment: str | None = None) -> dict[str, Any]:
-        return compute_stats(self.outcomes, segment=segment, variants=self.scenario.variants)
+        return compute_stats(
+            self.outcomes, segment=segment, variants=self.scenario.variants, budgets=self.budgets
+        )
 
     def info(self) -> dict[str, Any]:
         return {
@@ -174,6 +184,19 @@ class RunManager:
         if not path.exists():
             return {}
         return json.loads(path.read_text(encoding="utf-8"))
+
+    @property
+    def budgets(self) -> dict[str, int]:
+        return {p.citizen_id: p.traits.budget_inr for p in self.people}
+
+    def world_poller(self, environment: str) -> WorldPoller | None:
+        """The active run's poller in this environment (GET /api/world reads it)."""
+        run = self._active.get(environment)
+        return run.world if run is not None else None
+
+    def replay_path(self, run_id: str) -> Path:
+        """The recording to replay: runs/ first, then the committed samples (fresh clones)."""
+        return find_recording(Path(self.settings.runs_dir), run_id)
 
     def recording_path(self, run_id: str) -> Path:
         return Path(self.settings.runs_dir) / run_id / "events.jsonl"
@@ -262,6 +285,7 @@ class RunManager:
             gateway=gateway,
             decider=decider,
             scenario=self.scenario,
+            budgets=self.budgets,
         )
         self.repo.create_run(
             RunRow(
@@ -328,6 +352,9 @@ class RunManager:
             scenario=self.scenario,
             created_at=row.created_at,
             resumed=True,
+            budgets=self.budgets,
+            world_initial=self.recorded_meta(run_id).get("world", {}).get("initial"),
+            world_changes=list(self.recorded_meta(run_id).get("world", {}).get("changes", [])),
             outcomes=kept,
         )
         self.repo.update_run(run_id, status="running", ended_at=None)
@@ -399,6 +426,39 @@ class RunManager:
             await asyncio.sleep(self.stats_interval_s)
             run.channel.emit("stats.updated", run.stats())
 
+    async def _start_world(self, run: Run) -> None:
+        poller = WorldPoller(
+            run.environment,
+            run.gateway,
+            self.settings.world_poll_interval_s,
+            on_change=lambda old, new: self._world_changed(run, old, new),
+        )
+        run.world = poller
+        try:
+            state = await poller.poll_once()
+            if run.world_initial is None:
+                run.world_initial = state.to_json()
+        except Exception as exc:  # the run doesn't need the banner; the loop keeps trying
+            log.warning("world.first_poll_failed", run_id=run.run_id, error=type(exc).__name__)
+        poller.start()
+
+    def _world_changed(self, run: Run, old: WorldState, new: WorldState) -> None:
+        run.world_changes.append(
+            {
+                "ts": new.updated_at,
+                "festival_banner": new.banner_json(),
+                "previous": old.banner_json(),
+            }
+        )
+        run.channel.emit("world.flags_changed", {"festival_banner": new.banner_json()})
+        if run.environment != "development":
+            log.warning(
+                "world.changed_during_run",
+                run_id=run.run_id,
+                environment=run.environment,
+                **new.banner_json(),
+            )
+
     async def _execute(self, run: Run) -> None:
         channel = run.channel
         run.started_at = run.started_at or iso_now()
@@ -425,6 +485,7 @@ class RunManager:
             self.settings.flagsmith_metric_event,
         )
         stats_task = asyncio.create_task(self._stats_loop(run), name=f"stats:{run.run_id}")
+        await self._start_world(run)
         try:
             for index, persona in enumerate(run.people):
                 if run.stop_event.is_set():
@@ -453,6 +514,8 @@ class RunManager:
             stats_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await stats_task
+            if run.world is not None:
+                await run.world.stop()
             run.ended_at = iso_now()
             stats = run.stats()
             channel.emit("stats.updated", stats)
@@ -497,6 +560,7 @@ class RunManager:
             "git_sha": git_sha(),
             "resumed": run.resumed,
             "error": run.error,
+            "world": {"initial": run.world_initial, "changes": run.world_changes},
             "totals": totals or {},
         }
         path = Path(self.settings.runs_dir) / run.run_id / "run.json"

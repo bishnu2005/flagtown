@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 21:52 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 22:14 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -9,7 +9,7 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 21:52 IST
 | 2 | Citizens and menu | MUST | passed | Fri 27 Nov 23:59 IST | Fri 27 Nov 21:00 IST | [phase-2](docs/gates/phase-2.md) |
 | 3 | Simulation engine (offline) | MUST | passed | Sat 28 Nov 01:00 IST | Fri 27 Nov 21:25 IST | [phase-3](docs/gates/phase-3.md) |
 | 4 | Real citizens (LLM) | MUST | building | Sat 28 Nov 11:30 IST | — (gate PENDING: automated + live ✅, waiting for H1, H2) | [phase-4](docs/gates/phase-4.md) |
-| 5 | API, stats, world flags | MUST | todo | Sat 28 Nov 14:00 IST | — | — |
+| 5 | API, stats, world flags | MUST | building | Sat 28 Nov 14:00 IST | — (gate PENDING: automated + live ✅, waiting for H1) | [phase-5](docs/gates/phase-5.md) |
 | 6 | Mayor agent | MUST | todo | Sat 28 Nov 17:00 IST | — | — |
 | 7 | Official Production run | MUST | todo | Sat 28 Nov 18:30 IST | — | — |
 | 8 | Calibration page + deploy docs | SHOULD | todo | Sat 28 Nov 21:00 IST | — | — |
@@ -35,6 +35,13 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 21:52 IST
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-27 22:14 IST — Phase 5 in progress
+- Built: the full B13 REST contract (config, citizens + detail, run stats with the Flagsmith result, decisions + detail with snapshot and menu, flagsmith-result, world, stall menu + cart), stats with the over-budget count, world poller (only during runs; `world.flags_changed` on the stream and in run.json), `GET /api/world` with a one-interval cache, `flagtown world show|watch`, `flagtown export-sample`, `samples/demo-run/` (the Phase 4 live run), replay from samples on a fresh clone, generated `docs/API.md` (`make api-docs`).
+- Gate: 364/364 automated · live: pass (real Development banner flip through the CLI: event 6.5 s after the toggle, revert 1.6 s; flag reverted) · human: H1 ⏳ (toggle in the dashboard while `uv run flagtown world watch` runs). Batched until after Phase 6 (D-021).
+- Decisions: D-025 (poll only during runs, storefront A6 rules, API shapes, generated docs, sample, httpx2 dev dep)
+- Problems / fixes: FastAPI 0.165 wraps included routers, so a route walker finds them. The first live attempt counted the CLI's own 3–5 s inside the 10 s window, so the window now starts when the toggle is saved, as the spec says (threshold unchanged, CLI time printed separately).
+- Next: Phase 6 — Mayor agent, starting right away (D-021).
+
 ### 2026-11-27 21:52 IST — Phase 4 in progress
 - Built: LLM client (OpenAI-compatible over httpx; retries with backoff + Retry-After; semaphore + requests/tokens-per-minute window; key failover; dev-only fallback provider; daily token budget that refuses or pauses a run), `citizen_v1` prompt (versioned + sha256) and persona card, `LLMDecider` (strict schema, repair ×2, unknown items dropped, server-side cart value, per-decision metadata), run pause/resume on budget, render fingerprint, `scripts/sync_env.py`.
 - Gate: 324/324 automated · live: pass (20 citizens in Development: 0 errors, both variants, 15 conversions = 15 `track_event` calls, flushed) · human: H1 ⏳ (docs/gates/phase-4-decisions.md) · H2 ⏳ (conversions in the Development experiment). Batched until after Phase 6 (D-021).
