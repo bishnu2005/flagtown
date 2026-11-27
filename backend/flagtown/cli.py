@@ -234,6 +234,7 @@ def run(
                 f"\nRecording: runs/{current.run_id}/events.jsonl · status {current.status}"
             )
         finally:
+            await manager.shutdown()  # lets in-flight citizens finish, closes the LLM client
             await registry.close_all()
 
     try:

@@ -40,7 +40,8 @@ SECRET_VARS = (
     "FLAGSMITH_ADMIN_API_KEY",
     "FLAGSMITH_API_KEY",
     "FLAGSMITH_ENVIRONMENT_KEY",
-    "LLM_API_KEY",
+    r"LLM_API_KEY(?:_\d+)?",  # LLM_API_KEY, LLM_API_KEY_2, LLM_API_KEY_3 (D-017)
+    "LLM_FALLBACK_API_KEY",
 )
 ASSIGNMENT = re.compile(
     r"^\s*(?:export\s+)?(" + "|".join(SECRET_VARS) + r")\s*=\s*([\"']?)([^\s\"'#]+)"

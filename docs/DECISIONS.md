@@ -203,3 +203,39 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
   - Human checks (Phase 4 H1/H2, Phase 5 H1, Phase 6 H1) can't be confirmed for the user. Their evidence is prepared, and they're presented together after Phase 6. Until then those gates show **PENDING** (automated and live checks all pass), and their phase commits are marked as such. The `phase-N-passed` tags wait for the confirmations.
   - Still a hard stop: Production, secrets, anything that costs money, and irreversible actions.
 - **Live checks that needed a human hand:** Gate 5's banner flip is done by the live test itself through the Flagsmith CLI (a Development change, logged here). The user can still do the dashboard toggle for H1 later.
+
+## D-022 LLM calls go straight over httpx; the `openai` package is removed — 2026-11-27 21:41 IST
+- **Context:** Gate 4 requires respx-mocked LLM tests. `openai` 3.60.0 doesn't send its requests through `httpx`: its `AsyncHttpxClientWrapper` sits on a separate `httpx2` transport (`httpx2.AsyncHTTPTransport`). respx only patches `httpx`, so every mocked call failed with `APIConnectionError`. The spec (B5) lists the openai SDK, but its own Gate 4 can't be met with it, so this is a logged deviation.
+- **Decision:**
+  - `LLMClient` speaks the OpenAI-compatible protocol itself. It sends `POST {LLM_BASE_URL}/chat/completions` with `Authorization: Bearer <key>` and a JSON body with `model`, `messages`, `temperature`, `max_tokens` and `response_format: {"type": "json_object"}`. Groq, OpenRouter and Ollama all accept that. It then reads `choices[0].message.content` and `usage` itself.
+  - Each key gets one `httpx.AsyncClient`, with timeout `LLM_TIMEOUT_S`.
+  - Status handling:
+    - **429:** retried after `retry-after-ms` / `Retry-After`. If that wait is over 60 s, the key's allowance is treated as used up and the next key takes over (D-017).
+    - **5xx, timeouts, connection errors, malformed bodies:** retried with exponential backoff plus jitter, 4 attempts at most (tenacity).
+    - **Any other 4xx** (bad request, bad key, unknown model): fails at once, since retrying can't help.
+  - `openai` is removed from `pyproject.toml`, because nothing else used it. That also drops `httpx2`, `jiter`, `sniffio` and `truststore` from the lock.
+- **Why:** one plain HTTP call that's easy to read and fully testable with respx. The wire format is the same as before, and no behaviour changes for the provider.
+- **Consequences:**
+  - The httpx clients and the concurrency semaphore belong to the running event loop. A new loop (a second `asyncio.run` in tests or the CLI) gets fresh ones.
+  - `RunManager.shutdown()` closes the LLM client, and `flagtown run` calls it on exit.
+
+## D-023 citizen-v1 prompt: one word changed, and the user-message layout — 2026-11-27 21:41 IST
+- **Context:** B11 gives the system prompt's intent and the output schema. Personas include desktop users, so "opened … on their phone" would contradict the `device` trait for them.
+- **Decision:**
+  - The system prompt is the brief's text with one change: "on their phone" became **"on their device"**.
+  - The user message is built in this order:
+    1. the persona card, in natural language, from traits only (no segment names, no "synthetic", no ids);
+    2. the page snapshot, verbatim, between `---` lines;
+    3. an item legend (`id = name`, alphabetical, marked as not part of the page);
+    4. the JSON schema with the 16 reason tags.
+  - The file `agents/prompts/citizen_v1.md` holds both parts, and its sha256 covers the whole file.
+- **Why:** the model has to answer with catalog ids, so it needs the id list. That list is alphabetical and identical for both menus, so it gives no hint that follows either layout. Tests check that the prompt is byte-identical across variants except for the snapshot, and that it contains none of the banned words.
+- **Consequences:** this is the text that gets frozen (version `citizen-v1` + sha256) in `docs/EXPERIMENT.md` before Phase 7. Any later change means `citizen-v2` and a new run.
+
+## D-024 Budget stated as a hard limit; a render fingerprint; over-budget carts measured — 2026-11-27 21:44 IST
+- **Context:** One live smoke decision (citizen c0042, ₹27) called the ₹30 combo "too expensive", then added chai ₹15 + samosa ₹15, also ₹30. That's an arithmetic slip against the persona's own budget. Separately, `CitizenPrompt.sha256` hashes the prompt file only, so the persona card and the item legend, which are built in code, could change after pre-registration without the frozen hash noticing.
+- **Decision:**
+  1. **Persona card:** the budget line now reads "You have ₹N to spend right now and can't go over that." The price-sensitivity phrases became their own sentences. The change is made before pre-registration, is the same for both menus, comes from the trait itself, and wasn't prompted by any comparison of variants. The combo still costs exactly what its parts cost, so the limit treats both menus the same way.
+  2. **Render fingerprint:** `prompt_render_sha256` is the sha256 of every message all 400 citizens would get, for both variants (each citizen's own language and network, banner off). It goes into `run.json`. Resuming a paused run requires it to match, and a missing record counts as a mismatch. Phase 7 freezes it in `docs/EXPERIMENT.md` alongside `prompt_sha256`.
+  3. **Over-budget carts are measured, never corrected.** A6 says decisions come only from the LLM, so the server doesn't reject or repair a cart that exceeds the budget. Phase 5 stats report the over-budget cart count per variant as a data-quality figure. The Phase 4 evidence file flags each one.
+- **Consequences:** if a run's citizens overspend often, that's reported as a limitation of LLM citizens and not hidden.

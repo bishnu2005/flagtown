@@ -1,4 +1,4 @@
-"""RunManager: starts, streams, stops and records simulation runs (B12).
+"""RunManager: starts, streams, stops, pauses, resumes and records simulation runs (B12, D-017).
 
 - One active run per environment at a time.
 - Citizens are spawned every SIM_SPAWN_INTERVAL_MS, each as its own task.
@@ -6,8 +6,14 @@
 - Stop: no more spawning, the citizens already in flight finish, then the run ends `stopped`
   with no task left behind.
 - End of run: wait for every citizen, flush Flagsmith events, then mark it
-  `completed`/`stopped`/`failed`, write run.json and the DB row, and close the stream.
-- Integrity (A6): a mock run is refused anywhere except Development, before anything is created.
+  `completed`/`stopped`/`paused`/`failed`, write run.json and the DB row, and close the stream.
+- Budget (D-017):
+  - A live run refuses to start if its token estimate won't fit LLM_DAILY_TOKEN_BUDGET.
+  - If the allowance runs out mid-run, the run ends `paused`. `resume()` continues it under
+    the same run id, retrying the citizens that were cut off.
+  - A resume is refused if the model or prompt has changed.
+- Integrity (A6): mock runs (and the mock provider) are refused outside Development, before
+  anything is created.
 """
 
 from __future__ import annotations
@@ -24,8 +30,10 @@ from typing import Any
 import structlog
 
 from flagtown import git_sha
-from flagtown.agents.citizen import Decider
+from flagtown.agents.citizen_schema import Decider
+from flagtown.agents.llm import LLMClient, TokenBudget
 from flagtown.agents.mock import MockDecider
+from flagtown.agents.prompt import render_fingerprint
 from flagtown.config import FLAGSMITH_ENVS, Settings
 from flagtown.core.clock import iso_now
 from flagtown.core.errors import FlagTownError, IntegrityError
@@ -46,6 +54,7 @@ from flagtown.store.repo import Repo
 log = structlog.get_logger("flagtown.runs")
 
 DeciderFactory = Callable[[str, str, Settings], Decider]
+EST_TOKENS_PER_CITIZEN = 800  # measured ≈650 with qwen3.8-27b (D-019), plus room for repairs
 
 
 class RunConflict(FlagTownError):
@@ -56,6 +65,11 @@ class RunConflict(FlagTownError):
 class RunNotFound(FlagTownError):
     code = "run_not_found"
     status_code = 404
+
+
+class BudgetExceeded(FlagTownError):
+    code = "budget_exceeded"
+    status_code = 409
 
 
 @dataclass
@@ -75,6 +89,8 @@ class Run:
     started_at: str | None = None
     ended_at: str | None = None
     error: str | None = None
+    resumed: bool = False
+    budget_hit: bool = False
     outcomes: list[Outcome] = field(default_factory=list)
     inflight: set[asyncio.Task[None]] = field(default_factory=set)
     stop_event: asyncio.Event = field(default_factory=asyncio.Event)
@@ -116,6 +132,7 @@ class RunManager:
         scenario: Scenario = KULHAD_CORNER,
         stats_interval_s: float = 2.0,
         mock_latency: tuple[float, float] = (0.05, 0.25),
+        llm: LLMClient | None = None,
     ) -> None:
         self.settings = settings
         self.repo = repo
@@ -124,6 +141,9 @@ class RunManager:
         self.scenario = scenario
         self.stats_interval_s = stats_interval_s
         self.mock_latency = mock_latency
+        self.llm = llm or LLMClient(
+            settings, budget=TokenBudget(settings.llm_daily_token_budget, repo.tokens_used_today)
+        )
         self._people = personas
         self._decider_factory = decider_factory or self._default_decider
         self._mock_gateway = mock_gateway_factory or (
@@ -131,6 +151,7 @@ class RunManager:
         )
         self._active: dict[str, Run] = {}
         self._runs: dict[str, Run] = {}
+        self._render_sha: str | None = None
 
     # ------------------------------------------------------------------ lookup
 
@@ -139,6 +160,20 @@ class RunManager:
         if self._people is None:
             self._people = load_personas()
         return self._people
+
+    @property
+    def prompt_render_sha256(self) -> str:
+        """Hash of exactly what every citizen is sent (D-024), computed once per process."""
+        if self._render_sha is None:
+            self._render_sha = render_fingerprint(self.people, self.scenario)
+        return self._render_sha
+
+    def recorded_meta(self, run_id: str) -> dict[str, Any]:
+        """The run's run.json, or {} if it hasn't been written."""
+        path = Path(self.settings.runs_dir) / run_id / "run.json"
+        if not path.exists():
+            return {}
+        return json.loads(path.read_text(encoding="utf-8"))
 
     def recording_path(self, run_id: str) -> Path:
         return Path(self.settings.runs_dir) / run_id / "events.jsonl"
@@ -149,25 +184,30 @@ class RunManager:
     def active(self) -> list[Run]:
         return list(self._active.values())
 
-    # ------------------------------------------------------------------ control
+    # ------------------------------------------------------------------ deciders and budget
 
     def _default_decider(self, mode: str, environment: str, settings: Settings) -> Decider:
-        if mode == "mock":
-            return MockDecider(environment, latency=self.mock_latency)
-        raise FlagTownError(
-            "Live runs need the LLM citizen, which arrives in Phase 4.",
-            code="not_implemented",
-            status_code=501,
-        )
+        if mode == "mock" or settings.llm_provider == "mock":
+            return MockDecider(environment, latency=self.mock_latency)  # refuses non-dev (A6)
+        from flagtown.agents.citizen import LLMDecider
 
-    async def start(
-        self,
-        environment: str,
-        population_size: int,
-        mode: str,
-        *,
-        spawn_interval_ms: int | None = None,
-    ) -> Run:
+        return LLMDecider(settings, environment, self.llm, self.scenario)
+
+    def _check_budget(self, decider: Decider, citizens: int) -> None:
+        if isinstance(decider, MockDecider):
+            return
+        self.llm.budget.refresh()
+        remaining = self.llm.budget.remaining()
+        needed = citizens * EST_TOKENS_PER_CITIZEN
+        if remaining is not None and needed > remaining:
+            raise BudgetExceeded(
+                f"This run needs about {needed:,} LLM tokens ({citizens} citizens × "
+                f"{EST_TOKENS_PER_CITIZEN}), but only {remaining:,} of today's "
+                f"{self.settings.llm_daily_token_budget:,} are left (LLM_DAILY_TOKEN_BUDGET). "
+                "Use fewer citizens, or wait for tomorrow (UTC)."
+            )
+
+    def _check_start(self, environment: str, mode: str) -> None:
         if environment not in FLAGSMITH_ENVS:
             raise FlagTownError(
                 f"unknown environment {environment!r}", code="bad_request", status_code=400
@@ -179,16 +219,29 @@ class RunManager:
                 f"Mock runs are for tests and offline development only; {environment} accepts "
                 "live runs only (A6)."
             )
-        if not 1 <= population_size <= len(self.people):
-            raise FlagTownError(
-                f"population_size must be 1–{len(self.people)}", code="bad_request", status_code=400
-            )
         if environment in self._active:
             raise RunConflict(
                 f"A run is already active in {environment}: "
                 f"{self._active[environment].run_id}. Stop it first."
             )
+
+    # ------------------------------------------------------------------ control
+
+    async def start(
+        self,
+        environment: str,
+        population_size: int,
+        mode: str,
+        *,
+        spawn_interval_ms: int | None = None,
+    ) -> Run:
+        self._check_start(environment, mode)
+        if not 1 <= population_size <= len(self.people):
+            raise FlagTownError(
+                f"population_size must be 1–{len(self.people)}", code="bad_request", status_code=400
+            )
         decider = self._decider_factory(mode, environment, self.settings)
+        self._check_budget(decider, population_size)
         gateway = (
             self._mock_gateway(environment) if mode == "mock" else self.gateways.get(environment)
         )
@@ -196,7 +249,6 @@ class RunManager:
         run_id = new_run_id(environment)
         folder = Path(self.settings.runs_dir) / run_id
         folder.mkdir(parents=True, exist_ok=True)
-        channel = self.bus.open(run_id, folder / "events.jsonl")
         run = Run(
             run_id=run_id,
             environment=environment,
@@ -206,13 +258,11 @@ class RunManager:
             if spawn_interval_ms is None
             else spawn_interval_ms,
             people=self.people[:population_size],
-            channel=channel,
+            channel=self.bus.open(run_id, folder / "events.jsonl"),
             gateway=gateway,
             decider=decider,
             scenario=self.scenario,
         )
-        channel.stats_provider = run.stats
-        channel.state = run.info()
         self.repo.create_run(
             RunRow(
                 run_id=run_id,
@@ -230,16 +280,74 @@ class RunManager:
                 created_at=run.created_at,
             )
         )
+        return self._launch(run)
+
+    async def resume(self, run_id: str, *, spawn_interval_ms: int | None = None) -> Run:
+        row = self.repo.get_run(run_id)
+        if row is None:
+            raise RunNotFound(f"No run {run_id}.")
+        if row.status not in ("paused", "stopped"):
+            raise RunConflict(f"{run_id} is {row.status}; only paused or stopped runs can resume.")
+        self._check_start(row.environment, row.mode)
+        decider = self._decider_factory(row.mode, row.environment, self.settings)
+        if (decider.model, decider.prompt_sha256) != (row.model, row.prompt_sha256):
+            raise IntegrityError(
+                f"{run_id} ran with model {row.model} and prompt {str(row.prompt_sha256)[:12]}…; "
+                f"now it would be {decider.model} / {str(decider.prompt_sha256)[:12]}…. "
+                "Start a new run instead of mixing them (A6)."
+            )
+        recorded = self.recorded_meta(run_id).get("prompt_render_sha256")
+        if recorded != self.prompt_render_sha256:
+            raise IntegrityError(
+                f"{run_id}'s citizens were sent differently worded prompts (render fingerprint "
+                f"{str(recorded)[:12]}…, now {self.prompt_render_sha256[:12]}…). "
+                "Start a new run instead of mixing them (A6)."
+            )
+        previous = self.repo.outcomes(run_id)
+        kept = [o for o in previous if o.error_stage != "budget"]
+        done = {o.citizen_id for o in kept}
+        todo = [p for p in self.people[: row.population_size] if p.citizen_id not in done]
+        self._check_budget(decider, len(todo))
+        gateway = (
+            self._mock_gateway(row.environment)
+            if row.mode == "mock"
+            else self.gateways.get(row.environment)
+        )
+        run = Run(
+            run_id=run_id,
+            environment=row.environment,
+            mode=row.mode,
+            population_size=row.population_size,
+            spawn_interval_ms=self.settings.sim_spawn_interval_ms
+            if spawn_interval_ms is None
+            else spawn_interval_ms,
+            people=todo,
+            channel=self.bus.open(run_id, self.recording_path(run_id)),
+            gateway=gateway,
+            decider=decider,
+            scenario=self.scenario,
+            created_at=row.created_at,
+            resumed=True,
+            outcomes=kept,
+        )
+        self.repo.update_run(run_id, status="running", ended_at=None)
+        log.info("run.resume", run_id=run_id, remaining=len(todo))
+        return self._launch(run)
+
+    def _launch(self, run: Run) -> Run:
+        run.channel.stats_provider = run.stats
+        run.channel.state = run.info()
         self._write_run_json(run)
-        self._active[environment] = run
-        self._runs[run_id] = run
-        run.task = asyncio.create_task(self._execute(run), name=f"run:{run_id}")
+        self._active[run.environment] = run
+        self._runs[run.run_id] = run
+        run.task = asyncio.create_task(self._execute(run), name=f"run:{run.run_id}")
         log.info(
             "run.start",
-            run_id=run_id,
-            environment=environment,
-            mode=mode,
-            population=population_size,
+            run_id=run.run_id,
+            environment=run.environment,
+            mode=run.mode,
+            population=run.population_size,
+            resumed=run.resumed,
         )
         return run
 
@@ -270,12 +378,17 @@ class RunManager:
             if run.task is not None and not run.task.done():
                 with contextlib.suppress(Exception):
                     await run.task
+        with contextlib.suppress(Exception):
+            await self.llm.aclose()
 
     # ------------------------------------------------------------------ execution
 
     async def _visit_and_store(self, run: Run, ctx: RunContext, persona: Persona) -> None:
         outcome = await visit(ctx, persona)
-        run.outcomes.append(outcome)
+        run.outcomes = [o for o in run.outcomes if o.citizen_id != outcome.citizen_id] + [outcome]
+        if outcome.error_stage == "budget":
+            run.budget_hit = True
+            run.stop_event.set()  # stop spawning; the run pauses and can resume later
         try:
             self.repo.add_outcome(run.run_id, outcome)
         except Exception:
@@ -288,7 +401,7 @@ class RunManager:
 
     async def _execute(self, run: Run) -> None:
         channel = run.channel
-        run.started_at = iso_now()
+        run.started_at = run.started_at or iso_now()
         run.channel.state = run.info()
         self.repo.update_run(run.run_id, started_at=run.started_at)
         channel.emit(
@@ -299,6 +412,7 @@ class RunManager:
                 "mode": run.mode,
                 "model": run.decider.model,
                 "prompt_version": run.decider.prompt_version,
+                **({"resumed": True, "remaining": len(run.people)} if run.resumed else {}),
             },
         )
         ctx = RunContext(
@@ -324,7 +438,10 @@ class RunManager:
             if run.inflight:
                 await asyncio.gather(*list(run.inflight))
             await run.gateway.flush()  # B8: no buffered event is left behind
-            run.status = "stopped" if run.stop_event.is_set() else "completed"
+            if run.budget_hit:
+                run.status = "paused"
+            else:
+                run.status = "stopped" if run.stop_event.is_set() else "completed"
         except Exception as exc:
             run.status = "failed"
             run.error = mask_secrets(str(exc) or type(exc).__name__)[:500]
@@ -342,6 +459,8 @@ class RunManager:
             if run.status == "failed":
                 channel.emit("run.failed", {"message": run.error})
             else:
+                if run.status == "paused":
+                    run.error = "LLM token allowance ran out; resume the run to finish it"
                 channel.emit("run.completed", {"totals": stats["totals"], "status": run.status})
             channel.state = run.info()
             self.repo.update_run(
@@ -367,12 +486,16 @@ class RunManager:
                 "stats_interval_s": self.stats_interval_s,
                 "metric_event": self.settings.flagsmith_metric_event,
                 "experiment_flag": self.settings.flagsmith_experiment_flag,
+                "llm_provider": self.settings.llm_provider,
+                "llm_max_tokens": self.settings.llm_max_tokens,
             },
             "temperature": run.decider.temperature,
             "prompt_sha256": run.decider.prompt_sha256,
+            "prompt_render_sha256": self.prompt_render_sha256,
             "persona_file": DEFAULT_PATH.name,
             "persona_sha256": persona_file_sha256(),
             "git_sha": git_sha(),
+            "resumed": run.resumed,
             "error": run.error,
             "totals": totals or {},
         }

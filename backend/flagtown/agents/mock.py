@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 
-from flagtown.agents.citizen import CitizenDecision, DecisionResult
+from flagtown.agents.citizen_schema import CitizenDecision, DecisionResult
 from flagtown.core.errors import IntegrityError
 from flagtown.core.scenario import RenderedPage
 from flagtown.personas.schema import Persona

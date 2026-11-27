@@ -1,87 +1,137 @@
-"""The citizen's decision (B11): strict schema, result wrapper, and the Decider interface.
+"""The citizen: an LLM reading the page their variant rendered, in character (B11).
 
-Phase 3 uses the mock decider (agents/mock.py). Phase 4 adds the LLM decider, with the
-`citizen_v1` prompt, repair and retries. Both return a `DecisionResult` that holds a validated
-`CitizenDecision`. A failure raises `DecisionError`, and the engine records it as an error,
-never as a decision.
+`LLMDecider.decide` sends the citizen_v1 prompt and validates the reply against the strict
+schema. Then:
+- Invalid JSON, or JSON that breaks the schema, gets a repair prompt (at most 2) and then
+  becomes an error.
+- Unknown item ids are dropped. "add_to_cart" with no valid item gets one repair and then
+  becomes an error.
+- The cart value is never taken from the model; the engine computes it from the catalog.
+Errors are never turned into decisions. Each result carries the model, token usage and number
+of attempts. The prompt's version and sha256 are on the decider.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any, Literal, Protocol, get_args
+import json
+import time
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import ValidationError
 
-from flagtown.core.errors import FlagTownError
-from flagtown.core.scenario import RenderedPage
+from flagtown.agents.citizen_schema import (
+    REASON_TAGS,
+    CitizenDecision,
+    Decider,
+    DecisionError,
+    DecisionResult,
+    ReasonTag,
+)
+from flagtown.agents.llm import LLMClient
+from flagtown.agents.prompt import PROMPT_VERSION, CitizenPrompt
+from flagtown.config import Settings
+from flagtown.core.errors import ConfigError
+from flagtown.core.scenario import RenderedPage, Scenario
 from flagtown.personas.schema import Persona
 
-ReasonTag = Literal[
-    "fits_budget",
-    "over_budget",
-    "easy_choice",
-    "too_many_choices",
-    "good_value",
-    "poor_value",
-    "not_hungry",
-    "wants_coffee",
-    "no_time",
-    "slow_page",
-    "liked_item",
-    "felt_pushy",
-    "unclear_menu",
-    "language_friendly",
-    "curious_banner",
-    "other",
+__all__ = [
+    "REASON_TAGS",
+    "CitizenDecision",
+    "Decider",
+    "DecisionError",
+    "DecisionResult",
+    "LLMDecider",
+    "ReasonTag",
 ]
-REASON_TAGS: tuple[str, ...] = get_args(ReasonTag)
+
+MAX_REPAIRS = 2
 
 
-def _max_words(limit: int):
-    def check(text: str) -> str:
-        words = text.split()
-        if not words:
-            raise ValueError("must not be empty")
-        if len(words) > limit:
-            raise ValueError(f"must be at most {limit} words (got {len(words)})")
-        return text.strip()
-
-    return check
+def _problem(exc: Exception) -> str:
+    if isinstance(exc, ValidationError):
+        return "; ".join(
+            f"{'.'.join(str(p) for p in e['loc']) or 'reply'}: {e['msg']}" for e in exc.errors()
+        )[:600]
+    return f"not valid JSON ({exc})"[:300]
 
 
-class CitizenDecision(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class LLMDecider:
+    prompt_version = PROMPT_VERSION
 
-    glance_thought: str
-    decision: Literal["add_to_cart", "leave"]
-    items: list[str] = Field(default_factory=list)
-    final_thought: str
-    reason_tags: list[ReasonTag] = Field(min_length=1, max_length=3)
-    confidence: float = Field(ge=0, le=1)
-
-    _glance = field_validator("glance_thought")(_max_words(14))
-    _final = field_validator("final_thought")(_max_words(18))
-
-
-@dataclass(frozen=True)
-class DecisionResult:
-    decision: CitizenDecision
-    latency_ms: int
-    usage: dict[str, Any] | None = None
-    attempts: int = 1
-
-
-class DecisionError(FlagTownError):
-    code = "decision_failed"
-
-
-class Decider(Protocol):
-    model: str
-    temperature: float | None
-    prompt_version: str
-    prompt_sha256: str | None
+    def __init__(
+        self, settings: Settings, environment: str, client: LLMClient, scenario: Scenario
+    ) -> None:
+        if not settings.llm_model:
+            raise ConfigError(f"LLM_MODEL is not set for {settings.llm_provider} (MT-11).")
+        self.model = settings.llm_model
+        self.temperature: float | None = settings.llm_temperature
+        self.prompt = CitizenPrompt.load()
+        self.prompt_sha256: str | None = self.prompt.sha256
+        self.environment = environment
+        self.client = client
+        self.scenario = scenario
 
     async def decide(
         self, persona: Persona, page: RenderedPage, *, identifier: str
-    ) -> DecisionResult: ...
+    ) -> DecisionResult:
+        messages = self.prompt.messages(persona, page)
+        totals = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+        started = time.monotonic()
+        calls = repairs = 0
+        item_repair_used = False
+        model = self.model
+        while True:
+            reply = await self.client.chat_json(
+                messages, allow_fallback=self.environment == "development"
+            )
+            calls += 1
+            model = reply.model
+            for key in totals:
+                totals[key] += reply.usage.get(key, 0)
+            try:
+                choice = CitizenDecision.model_validate(json.loads(reply.content))
+            except (json.JSONDecodeError, ValidationError, TypeError) as exc:
+                if repairs >= MAX_REPAIRS:
+                    raise DecisionError(
+                        f"invalid reply after {MAX_REPAIRS} repairs: {_problem(exc)}"
+                    ) from None
+                repairs += 1
+                messages = [
+                    *messages,
+                    {"role": "assistant", "content": reply.content},
+                    {
+                        "role": "user",
+                        "content": (
+                            f"That reply can't be used: {_problem(exc)}. Reply again with ONLY "
+                            "the JSON object, following the schema exactly."
+                        ),
+                    },
+                ]
+                continue
+            items = [i for i in choice.items if i in self.scenario.item_ids]
+            if choice.decision == "add_to_cart" and not items:
+                if item_repair_used:
+                    raise DecisionError(
+                        "add_to_cart with no valid catalog items, even after a repair"
+                    )
+                item_repair_used = True
+                messages = [
+                    *messages,
+                    {"role": "assistant", "content": reply.content},
+                    {
+                        "role": "user",
+                        "content": (
+                            "Your items must be ids from the item id list (for example "
+                            f"{sorted(self.scenario.item_ids)[0]}). Reply again with ONLY the JSON object."
+                        ),
+                    },
+                ]
+                continue
+            choice = choice.model_copy(
+                update={"items": items if choice.decision == "add_to_cart" else []}
+            )
+            return DecisionResult(
+                decision=choice,
+                latency_ms=int((time.monotonic() - started) * 1000),
+                usage={**totals, "model": model, "calls": calls},
+                attempts=calls,
+            )

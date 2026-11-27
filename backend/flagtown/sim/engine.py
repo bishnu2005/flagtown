@@ -13,7 +13,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from flagtown.agents.citizen import Decider, DecisionError
+from flagtown.agents.citizen_schema import Decider, DecisionError
+from flagtown.agents.llm import BudgetExhausted
 from flagtown.core.clock import iso_now
 from flagtown.core.events import RunChannel
 from flagtown.core.ids import citizen_identifier
@@ -101,6 +102,8 @@ async def visit(ctx: RunContext, persona: Persona) -> Outcome:
 
         try:
             result = await ctx.decider.decide(persona, page, identifier=identifier)
+        except BudgetExhausted as exc:  # not the citizen's failure: the run pauses and retries them
+            return fail("budget", exc)
         except DecisionError as exc:
             return fail("decide", exc)
         except Exception as exc:  # anything unexpected is still an error, never a decision
@@ -134,6 +137,8 @@ async def visit(ctx: RunContext, persona: Persona) -> Outcome:
         outcome.glance_thought, outcome.final_thought = choice.glance_thought, choice.final_thought
         outcome.reason_tags, outcome.confidence = list(choice.reason_tags), choice.confidence
         outcome.latency_ms, outcome.usage = result.latency_ms, result.usage
+        if result.usage and result.usage.get("model"):
+            outcome.model = str(result.usage["model"])  # the model that actually answered
 
         if choice.decision == "add_to_cart":
             try:

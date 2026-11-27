@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Engine, func
+from sqlalchemy import Engine, delete, func
 from sqlmodel import Session, select
 
 from flagtown.personas.schema import Persona
@@ -82,8 +83,27 @@ class Repo:
                 None if value is None and name == "usage" else json.dumps(value, ensure_ascii=False)
             )
         with Session(self.engine) as session:
+            # one row per citizen per run: a resumed run replaces the earlier attempt
+            session.exec(
+                delete(DecisionRow).where(  # type: ignore[call-overload]
+                    DecisionRow.run_id == run_id, DecisionRow.citizen_id == outcome.citizen_id
+                )
+            )
             session.add(DecisionRow(run_id=run_id, **values))
             session.commit()
+
+    def tokens_used_today(self) -> int:
+        """LLM tokens spent today (UTC), summed from the usage stored with each decision."""
+        today = datetime.now(UTC).strftime("%Y-%m-%d")
+        with Session(self.engine) as session:
+            rows = session.exec(
+                select(DecisionRow.usage_json).where(DecisionRow.created_at.startswith(today))
+            ).all()  # type: ignore[union-attr]
+        total = 0
+        for raw in rows:
+            if raw:
+                total += int(json.loads(raw).get("total_tokens", 0) or 0)
+        return total
 
     def outcomes(self, run_id: str) -> list[Outcome]:
         with Session(self.engine) as session:

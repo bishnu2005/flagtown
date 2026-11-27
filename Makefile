@@ -18,6 +18,7 @@ help: ## List the make targets
 setup: ## Install deps with uv, create .env from .env.example, install the secret-scan hook
 	uv sync
 	@if [ ! -f .env ]; then cp .env.example .env && echo "Created .env from .env.example (keys get filled in during MT-04, MT-05, MT-11)."; fi
+	@uv run python scripts/sync_env.py
 	@if git rev-parse --git-dir >/dev/null 2>&1; then git config core.hooksPath scripts/hooks && echo "Pre-commit secret scan installed (core.hooksPath = scripts/hooks)."; else echo "Not a git repo yet: run 'make setup' again after 'git init'."; fi
 
 dev: ## Run the API with auto-reload on API_HOST:API_PORT (127.0.0.1:8000 by default)

@@ -55,12 +55,19 @@ class Settings(BaseSettings):
     llm_provider: LlmProvider
     llm_base_url: str
     llm_api_key: SecretStr | None = None
+    llm_api_key_2: SecretStr | None = None  # failover keys: same provider and model (D-017)
+    llm_api_key_3: SecretStr | None = None
     llm_model: str | None = None
     llm_temperature: float = Field(ge=0, le=2)
     llm_max_tokens: int = Field(ge=1)
     llm_timeout_s: float = Field(gt=0)
     llm_concurrency: int = Field(ge=1)
     llm_max_rpm: int = Field(ge=1)
+    llm_max_tpm: int = Field(ge=1)
+    llm_daily_token_budget: int = Field(ge=1)
+    llm_fallback_base_url: str | None = None  # second provider: dev/test runs only (D-017)
+    llm_fallback_api_key: SecretStr | None = None
+    llm_fallback_model: str | None = None
 
     sim_default_population: int = Field(ge=1)
     sim_spawn_interval_ms: int = Field(ge=0)
@@ -75,6 +82,12 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def llm_keys(self) -> list[str]:
+        """Every configured key for the main provider, in failover order."""
+        keys = (self.llm_api_key, self.llm_api_key_2, self.llm_api_key_3)
+        return [k.get_secret_value() for k in keys if k is not None]
 
     def flagsmith_env_key(self, env: FlagsmithEnv) -> SecretStr | None:
         return getattr(self, f"flagsmith_env_key_{env}")

@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 21:26 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 21:52 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -8,7 +8,7 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 21:26 IST
 | 1 | Flagsmith connection | MUST | passed | Fri 27 Nov 22:00 IST | Fri 27 Nov 20:55 IST | [phase-1](docs/gates/phase-1.md) |
 | 2 | Citizens and menu | MUST | passed | Fri 27 Nov 23:59 IST | Fri 27 Nov 21:00 IST | [phase-2](docs/gates/phase-2.md) |
 | 3 | Simulation engine (offline) | MUST | passed | Sat 28 Nov 01:00 IST | Fri 27 Nov 21:25 IST | [phase-3](docs/gates/phase-3.md) |
-| 4 | Real citizens (LLM) | MUST | todo | Sat 28 Nov 11:30 IST | — | — |
+| 4 | Real citizens (LLM) | MUST | building | Sat 28 Nov 11:30 IST | — (gate PENDING: automated + live ✅, waiting for H1, H2) | [phase-4](docs/gates/phase-4.md) |
 | 5 | API, stats, world flags | MUST | todo | Sat 28 Nov 14:00 IST | — | — |
 | 6 | Mayor agent | MUST | todo | Sat 28 Nov 17:00 IST | — | — |
 | 7 | Official Production run | MUST | todo | Sat 28 Nov 18:30 IST | — | — |
@@ -28,13 +28,20 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-27 21:26 IST
 | MT-08 | Create metric `add_to_cart` (occurrence, higher is better) | done (Development) | `flagtown provision` |
 | MT-09 | Create 3 segments + `stall_menu_language` override (`hi`) | done (Development) | `flagtown provision` |
 | MT-10 | Create + launch experiment `Combo-first menu` | in progress | Development running (id 1447); Production Phase 7, Calibration Phase 8 |
-| MT-11 | LLM API key (Groq or OpenRouter) → `.env` | done | Groq; model qwen/qwen3.8-27b (D-019); 2nd key for failover in Phase 4 |
+| MT-11 | LLM API key (Groq or OpenRouter) → `.env` | done | Groq; model qwen/qwen3.8-27b (D-019). Failover keys `LLM_API_KEY_2`/`_3` are supported (D-017); only one key is set so far |
 | MT-12 | Install + authenticate the Flagsmith CLI | done | CLI v2.0.0, authenticated with the admin key |
 | MT-13 | Screenshots of Flagsmith panels → `docs/screenshots/` | in progress | docs/screenshots/phase1-dev-exposures.webp |
 | MT-14 | End the Production experiment once the result settles | todo | Phase 9 |
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-27 21:52 IST — Phase 4 in progress
+- Built: LLM client (OpenAI-compatible over httpx; retries with backoff + Retry-After; semaphore + requests/tokens-per-minute window; key failover; dev-only fallback provider; daily token budget that refuses or pauses a run), `citizen_v1` prompt (versioned + sha256) and persona card, `LLMDecider` (strict schema, repair ×2, unknown items dropped, server-side cart value, per-decision metadata), run pause/resume on budget, render fingerprint, `scripts/sync_env.py`.
+- Gate: 324/324 automated · live: pass (20 citizens in Development: 0 errors, both variants, 15 conversions = 15 `track_event` calls, flushed) · human: H1 ⏳ (docs/gates/phase-4-decisions.md) · H2 ⏳ (conversions in the Development experiment). Batched until after Phase 6 (D-021).
+- Decisions: D-022 (httpx instead of the openai SDK), D-023 (prompt layout, "phone" → "device"), D-024 (budget as a hard limit, render fingerprint, over-budget carts measured)
+- Problems / fixes: openai 3.60 sends requests through `httpx2`, which respx can't mock, so the client now calls the endpoint with httpx. A smoke citizen overspent its budget: the card now states the limit, and overspends are counted, never corrected (1 of 15 carts in the live run).
+- Next: Phase 5 — API, stats, world flags, starting right away (D-021).
+
 ### 2026-11-27 21:25 IST — Phase 3 passed
 - Built: EventBus (seq, JSONL recording, bounded fan-out), mock citizen (Development-only, IntegrityError elsewhere), engine (one visit = spawned → assigned → thinking → decided → left), stats (local mirror), RunManager (spawn interval, stats every 2 s, graceful stop, flush before complete), SQLite store (7 tables), runs API, WS stream (snapshot + live, replay, 4404), replay (timing ÷ speed), CLI `run`/`replay`, `make run-dev`, scripts/watch_mock_run.sh.
 - Gate: 247/247 automated · live: N.A. · human: H1 ✓ (120-citizen mock run watched in websocat)
