@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import random
+import re
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable
@@ -244,6 +245,13 @@ class LLMClient:
                     return float(value) * scale
                 except ValueError:
                     continue
+        # Gemini sends the wait in the body instead: {"error": {"details": [{"retryDelay":
+        # "66126s"}, …]}} (a list or an object). A daily quota gives hours (D-043).
+        match = re.search(r'"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"', response.text or "")
+        if match:
+            return float(match.group(1))
+        if re.search(r"PerDay", response.text or ""):
+            return LONG_WAIT_S + 1  # a per-day quota: waiting won't help today
         return None
 
     def _wait(self, retry_state: Any) -> float:

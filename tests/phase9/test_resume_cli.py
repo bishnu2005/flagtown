@@ -60,4 +60,33 @@ def test_resume_refuses_a_run_that_is_not_paused(settings, clean_env, tmp_path: 
     asyncio.run(first())
     result = CliRunner().invoke(app, ["resume", "test run 1"])
     assert result.exit_code == 1
-    assert "only paused or stopped runs can resume" in " ".join(result.output.split())
+    assert "only paused or stopped runs" in " ".join(result.output.split())
+
+
+def test_a_completed_run_with_citizens_the_ai_never_answered_can_resume(
+    settings, clean_env, tmp_path: Path
+) -> None:
+    """D-043: Gemini's daily quota refused the last citizens of a run that then ended
+    "completed". Only those citizens are retried; the answered ones are kept."""
+    clean_env.setenv(ENV_FILE_VAR, str(tmp_path / ".env"))
+    repo = Repo(make_engine(settings.database_url))
+    manager = RunManager(settings, repo=repo)
+
+    async def first():
+        run = await manager.start("development", 5, "mock")
+        await manager.wait(run.run_id)
+        await manager.shutdown()
+        return run.run_id
+
+    run_id = asyncio.run(first())
+    outcomes = repo.outcomes(run_id)
+    refused = outcomes[-1]
+    refused.status, refused.error_stage, refused.decision = "error", "decide", None
+    refused.error_message = "LLM unavailable after 4 attempts: 429: quota exceeded"
+    repo.add_outcome(run_id, refused)
+    assert repo.get_run(run_id).status == "completed"
+
+    result = CliRunner().invoke(app, ["resume", "test run 1", "--no-blind"])
+    assert result.exit_code == 0, result.output
+    after = repo.outcomes(run_id)
+    assert len(after) == 5 and all(o.status == "decided" for o in after)

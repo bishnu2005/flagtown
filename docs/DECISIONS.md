@@ -595,3 +595,15 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
   - `control` serves A la carte, which was already the flag's Production default, so no winner is declared and nothing changes for the flag. Status: completed, ended at 12:50:14 UTC.
 - **Next (the user's commands):** `flagtown provision --env production --confirm-environment production`. The dry run shows it creating and starting "Combo-first menu #2". Then the official run (Run 10).
 - **Run 10** (`run_20261128-1252_prod_dfml`, 2026-11-28 18:26 IST) started before `provision` had created "Combo-first menu #2", so all 400 citizens were turned away ("not in running experiment"). It made no LLM calls and no exposures, and is marked `stopped` and set aside. `flagtown run` now refuses a live Production run when no experiment is open on the flag (tested).
+
+## D-043 Gemini's daily quota pauses a run; resume retries citizens the AI never answered — 2026-11-28 19:11 IST
+- **Context:** Gemini's free tier allows **500 requests per day per model per project**. Google's 429 said so (`GenerateRequestsPerDayPerProjectPerModel-FreeTier`, limit 500, `retryDelay` 66126 s), and it resets at midnight Pacific, about 13:30 IST.
+  - Today's 500 were spent on the two Gemini checks, the accidental Run 9 and Run 11. Run 11 hit the limit at 373 of 400 decided.
+  - Google puts the wait in the response body, not a `Retry-After` header. So the client treated it as a short limit, and each remaining citizen became a permanent `decide` error after 4 attempts.
+- **Decision:**
+  - The client reads `retryDelay` (and a `PerDay` quota id) from the body. A wait longer than 60 s marks the key exhausted, so the run pauses instead of failing citizens.
+  - `never_answered()` defines which citizens a resume may retry: cut off by a token budget, or refused by the provider with HTTP 429 on every attempt. The AI never produced an answer for them, so retrying changes no decision.
+  - Citizens the model *did* answer badly (invalid JSON, still over budget, 5xx) stay errors.
+  - `resume` accepts a run that ended `completed` with such citizens, since it hasn't met the pre-registered "all 400" yet.
+- **Tests:** `tests/phase9/test_gemini_quota.py` (a daily-quota 429 pauses; a short body wait is retried; only never-answered citizens are retried) and a CLI resume of a completed run with one refused citizen.
+- **Next:** when Gemini's quota resets (about 13:30 IST, 29 Nov), `flagtown resume 11` retries the unanswered citizens under the same model and prompt. If the user enables billing on the Gemini project, it can run sooner.

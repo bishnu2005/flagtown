@@ -129,6 +129,22 @@ class Run:
         }
 
 
+def never_answered(outcome: Outcome) -> bool:
+    """A citizen the AI never answered, so a resume may retry them (D-038, D-043): cut off by a
+    token budget, or refused by the provider (HTTP 429 on every attempt). A model that answered
+    badly (invalid, over budget) stays an error: errors are never turned into decisions."""
+    if outcome.status != "error":
+        return False
+    if outcome.error_stage == "budget":
+        return True
+    message = outcome.error_message or ""
+    return (
+        outcome.error_stage == "decide"
+        and message.startswith("LLM unavailable after")
+        and ": 429" in message
+    )
+
+
 def persona_file_sha256(path: Path = DEFAULT_PATH) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -359,8 +375,14 @@ class RunManager:
         row = self.repo.get_run(run_id)
         if row is None:
             raise RunNotFound(f"No run {run_id}.")
-        if row.status not in ("paused", "stopped"):
-            raise RunConflict(f"{run_id} is {row.status}; only paused or stopped runs can resume.")
+        unanswered = any(never_answered(o) for o in self.repo.outcomes(run_id))
+        if row.status not in ("paused", "stopped") and not (
+            row.status == "completed" and unanswered
+        ):
+            raise RunConflict(
+                f"{run_id} is {row.status}; only paused or stopped runs, or completed runs with "
+                "citizens the AI never answered, can resume."
+            )
         self._check_start(row.environment, row.mode)
         pack = self.scenario_for(run_id)
         decider = self._decider_for(row.mode, row.environment, pack)
@@ -378,7 +400,7 @@ class RunManager:
                 "Start a new run instead of mixing them (A6)."
             )
         previous = self.repo.outcomes(run_id)
-        kept = [o for o in previous if o.error_stage != "budget"]
+        kept = [o for o in previous if not never_answered(o)]
         done = {o.citizen_id for o in kept}
         todo = [p for p in self.people[: row.population_size] if p.citizen_id not in done]
         self._check_budget(decider, len(todo))
