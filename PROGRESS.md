@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 11:39 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 12:05 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -35,6 +35,20 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 11:39 IST
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-28 12:05 IST — Official run restarts on Gemini (D-040); plain-word UI (D-041)
+- Run 6 (Groq) is set aside at 156/400: Groq's free tier caps this model at 200k tokens a day. Its results stay unseen and unreported.
+- Built:
+  - Gemini provider.
+  - An ended experiment is never restarted; each run records its experiment.
+  - citizen-v3 (thoughts in English).
+  - The UI has no `_`, `-` or emojis, a scoreboard, and English pages.
+  - Unfinished Production runs stay hidden, with no replay or report.
+- Waiting on the user: MT-16 (Gemini key in `.env`).
+- Then:
+  - a small Development check;
+  - pre-register again;
+  - the user ends experiment 1541 and provisions "Combo-first menu #2";
+  - the official Gemini run.
 ### 2026-11-28 11:39 IST — Official run paused; resuming
 - Run 6 paused: 155 decided, 235 refused by the budget-reservation bug (fixed in D-038 after the run started), 10 not started.
 - The token cap was raised to 450k for today, with the user's approval (D-039).

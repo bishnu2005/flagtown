@@ -556,3 +556,32 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
 - **Decision (approved by the user in chat: "Yes, raise it to 450k"):** `LLM_DAILY_TOKEN_BUDGET=450000` in the local, git-ignored `.env`, leaving about 276k for the resume (about 53k headroom). `.env.example` keeps the 400k default.
 - **Why it's safe:** the cap is FlagTown's own guard, not the provider's limit. Groq's limits are per minute and 1,000 requests per day; about a quarter of the requests are used. Nothing frozen in the pre-registration changes (prompt, model, temperature, max tokens, personas, pages). The resume continues the same run id, and `resume` refuses if any of those differ.
 - **Next:** the user runs `uv run flagtown resume 6`. The run must end `completed` with every citizen processed before Gate 7.
+
+## D-040 Run 6 is set aside; the official run restarts on Gemini — 2026-11-28 12:05 IST
+- **What happened:**
+  - Run 6 (the official run, `qwen/qwen3.8-27b` via Groq) paused at 156 of 400 decided.
+  - A resume was refused by Groq itself: "tokens per day (TPD): Limit 200000, Used 199315". The free tier allows 200k tokens per day for this model, refilling at about 2.3 tokens a second (about 9 citizens an hour). The remaining 244 citizens would take about 27 hours.
+  - Earlier I had recorded Groq's limits as 8,000 tokens a minute and 1,000 requests a day and missed this daily token limit. That made FlagTown's own 400k/450k cap meaningless.
+- **Decision (the user, in chat: "Start over with Gemini"):** Run 6 is set aside and reported as "stopped at 156 of 400: the provider's free daily token limit ran out". Its results are not used or reported.
+  - Nobody has looked at its per-version results. Its tables were blind while it ran, and the UI and the Mayor now refuse to show or report an unfinished Production run.
+  - So the switch can't have been steered by them.
+- **The new official run:**
+  - All 400 citizens decide with one Gemini model.
+  - Prompt, personas, pages and scenario stay frozen as before, except one prompt line: citizens write their thoughts in English, whatever the page's language. That makes `citizen-v3`; the pages are byte-identical, and the baseline test checks all 32.
+  - It runs in a **new** Flagsmith experiment, "Combo-first menu #2", after the user ends experiment 1541, so Run 6's identities never share an experiment with the new run's.
+  - It is pre-registered again (EXPERIMENT.md, a new git tag) before it starts.
+- **Code that makes this safe:**
+  - `LLM_PROVIDER=gemini` (OpenAI-compatible endpoint, verified in Google's docs), and `LLM_REASONING_EFFORT`, sent only when set. Gemini 3 models always think, and `minimal` keeps that small.
+  - Experiments are matched by **flag**, and one with `ended_at` set is never restarted. Before this, `provision` looked experiments up by name and would have restarted the ended one.
+  - Each live run records the experiment its citizens entered in run.json, and `results fetch` reads exactly that one.
+  - Tests: `tests/phase9/test_experiments.py`.
+
+## D-041 The UI shows plain words only — 2026-11-28 12:05 IST
+- **The user asked:** no word with `_` or `-` anywhere in the UI (no `recharge_page_layout_v2`), no emojis anywhere, no decisions shown in Hindi, and a more readable UI.
+- **Decision:**
+  - Every server text the UI shows goes through one `clean()`. Keys become words, hyphens become spaces, emojis are dropped, ranges read "26% to 63%", and a run of Hindi text becomes "(written in Hindi)".
+  - The citizen panel shows a Hindi reader's page rendered in English, labelled as such, from the same menu (`snapshot_text_english`, `menu_english`). The citizen's own page stays stored and in the API.
+  - The memo is shown for people: verdict, results, segments, reasons, guardrail and caveats. The setup (hashes, keys), the command list and the footer are omitted; they stay in the stored memo and the CLI.
+  - Suggestions describe follow-up ideas in words, never by key. The exact commands are no longer shown in the UI. A preview says what would happen and that nothing changed.
+  - Results are a scoreboard: one big number per version ("Too few" under 10 visitors), "x of n bought" and the average spend.
+- **Tests:** `clean()` cases; the memo as shown has no `_`, `-` or emoji (on a real memo); a Hindi page comes back in English with English item names.
