@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from flagtown.api.citizens import check_segment
 from flagtown.core.errors import FlagTownError
 from flagtown.mayor.results import FlagsmithResultIn, record_result
+from flagtown.sim.names import ALL_RUNS, run_names
 from flagtown.sim.runner import Run, RunManager, RunNotFound
 from flagtown.sim.stats import Outcome, compute_stats
 from flagtown.store.models import FlagsmithResultRow, RunRow
@@ -36,6 +37,9 @@ class StartRunResponse(BaseModel):
 
 class RunSummary(BaseModel):
     run_id: str
+    label: str = Field(
+        description='A name for people: "Run 3", "Test run 1", "Recording: demo run"'
+    )
     scenario: str
     environment: str
     mode: str
@@ -49,13 +53,14 @@ class RunSummary(BaseModel):
     counts: dict[str, Any]
 
 
-def _from_run(run: Run) -> RunSummary:
-    return RunSummary(**{k: v for k, v in run.info().items()}, counts=run.stats()["totals"])
+def _from_run(run: Run, label: str) -> RunSummary:
+    return RunSummary(**run.info(), label=label, counts=run.stats()["totals"])
 
 
-def _from_row(row: RunRow) -> RunSummary:
+def _from_row(row: RunRow, label: str) -> RunSummary:
     return RunSummary(
         run_id=row.run_id,
+        label=label,
         scenario=row.scenario,
         environment=row.environment,
         mode=row.mode,
@@ -70,14 +75,19 @@ def _from_row(row: RunRow) -> RunSummary:
     )
 
 
-def summary(manager: RunManager, run_id: str) -> RunSummary:
+def labels(manager: RunManager) -> dict[str, str]:
+    return run_names(manager.repo.list_runs(limit=ALL_RUNS))
+
+
+def summary(manager: RunManager, run_id: str, names: dict[str, str] | None = None) -> RunSummary:
+    names = labels(manager) if names is None else names
     run = manager.get(run_id)
     if run is not None:
-        return _from_run(run)
+        return _from_run(run, names.get(run_id, run_id))
     row = manager.repo.get_run(run_id)
     if row is None:
         raise RunNotFound(f"No run {run_id}.")
-    return _from_row(row)
+    return _from_row(row, names.get(run_id, run_id))
 
 
 @router.post("", status_code=201, response_model=StartRunResponse, summary="Start a run")
@@ -92,7 +102,8 @@ async def start_run(body: StartRunRequest, request: Request) -> StartRunResponse
 @router.get("", response_model=list[RunSummary], summary="List runs, newest first")
 async def list_runs(request: Request) -> list[RunSummary]:
     manager: RunManager = request.app.state.runs
-    return [summary(manager, row.run_id) for row in manager.repo.list_runs()]
+    names = labels(manager)
+    return [summary(manager, row.run_id, names) for row in manager.repo.list_runs()]
 
 
 @router.get("/{run_id}", response_model=RunSummary, summary="One run: status and counts")

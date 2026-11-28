@@ -145,6 +145,13 @@ async def brief(
     )
 
 
+@router.get("/api/mayor/memos", response_model=list[MemoOut], summary="A run's memos, newest first")
+async def list_memos(
+    request: Request, run_id: str = Query(description="The run the memos are about")
+) -> list[MemoOut]:
+    return [memo_out(row) for row in _mayor(request).repo.list_memos(run_id)]
+
+
 @router.get("/api/mayor/memos/{memo_id}", response_model=MemoOut, summary="One memo")
 async def get_memo(memo_id: str, request: Request) -> MemoOut:
     return memo_out(_mayor(request).memo(memo_id))

@@ -263,8 +263,40 @@ def _fmt(value: Any, suffix: str = "") -> str:
     return f"{value}{suffix}"
 
 
+def plain_name(key: str) -> str:
+    """A key as words for people: a_la_carte → "A la carte". Commands keep the key itself."""
+    text = re.sub(r"[_\s]+", " ", str(key)).strip()
+    return text[:1].upper() + text[1:]
+
+
+def plain_words(key: str) -> str:
+    """fits_budget → "fits budget"."""
+    return re.sub(r"[_\s]+", " ", str(key)).strip()
+
+
+DECISION_WORDS = {"add_to_cart": "bought", "leave": "left"}
+
+
+def plainer(text: str, facts: dict[str, Any]) -> str:
+    """Narrative text with raw keys (variants, reason tags, decisions) swapped for words."""
+    experiment, local = facts["experiment"], facts["local"]
+    words = {experiment["control"]: plain_name(experiment["control"])}
+    words[experiment["treatment"]] = plain_name(experiment["treatment"])
+    for rows in local.get("top_reasons", {}).values():
+        words.update({row["tag"]: plain_words(row["tag"]) for row in rows})
+    words.update({"add_to_cart": "add to cart"})
+    for key in sorted(words, key=len, reverse=True):
+        if "_" not in key:
+            continue
+        text = re.sub(rf"`?(?<![A-Za-z0-9_]){re.escape(key)}(?![A-Za-z0-9_])`?", words[key], text)
+    return text
+
+
 def _reasons(rows: list[dict[str, Any]], limit: int = 3) -> str:
-    return ", ".join(f"{r['tag']} ({r['count']})" for r in rows[:limit]) or "none recorded"
+    return (
+        ", ".join(f"{plain_words(r['tag'])} ({r['count']})" for r in rows[:limit])
+        or "none recorded"
+    )
 
 
 def rate_cell(conversions: int | None, n: int | None, rate_pct: float | None, min_n: int) -> str:
@@ -386,7 +418,7 @@ def _variant_row(name: str, block: dict[str, Any], min_n: int) -> str:
         rate = _fmt(block.get("rate_pct"), "%")
         shown = f"{_fmt(interval[0], '%')}–{_fmt(interval[1], '%')}" if interval else "—"
     return (
-        f"| {name} | {block['exposures']} | {block['conversions']} | {rate} | {shown} | "
+        f"| {plain_name(name)} | {block['exposures']} | {block['conversions']} | {rate} | {shown} | "
         f"{_fmt(block.get('avg_cart_value_inr'))} | {block.get('errors', '—')} |"
     )
 
@@ -396,8 +428,12 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
     control, treatment = experiment["control"], experiment["treatment"]
     method = facts["method"]
     min_n = method["min_n"]
+    narrative = Narrative(
+        **{key: plainer(value, facts) for key, value in narrative.__dict__.items()}
+    )
+    ref = run.get("ref") or run["run_id"]
     lines = [
-        f"# Mayor's memo · {experiment['name']} · `{run['run_id']}`",
+        f"# Mayor's memo · {experiment['name']} · {run.get('label') or run['run_id']}",
         "",
         "## Verdict",
         "",
@@ -411,8 +447,10 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
         "",
         f"- Environment **{run['environment']}** · mode {run['mode']} · "
         f"{run['population_size']} citizens · status {run['status']}",
-        f"- Flag `{experiment['flag']}`: {control} (control) vs {treatment} · metric "
-        f"`{experiment['metric_event']}` (occurrence, higher is better) · split {experiment['split']}",
+        f"- Flag `{experiment['flag']}`: {plain_name(control)} (control) vs "
+        f"{plain_name(treatment)} · measured by {plain_words(experiment['metric_event'])} "
+        f"(`{experiment['metric_event']}`, occurrence, higher is better) · split "
+        f"{experiment['split']}",
         f"- Citizens: model `{run['model']}`, prompt `{run['prompt_version']}` "
         f"({method['hash']} `{run['prompt_sha12']}…`), personas {method['hash']} `{run['persona_sha12']}…`",
         f"- Ran {run['started_at']} → {run['ended_at']} (UTC)",
@@ -425,9 +463,8 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
     official = facts.get("official")
     if not official:
         lines += [
-            "Not recorded yet. Fetch it with `flagtown results fetch "
-            f"{run['run_id']}`, or type in the dashboard numbers with `flagtown results record "
-            f"{run['run_id']}`.",
+            f"Not recorded yet. Fetch it with `flagtown results fetch {ref}`, or type in the "
+            f"dashboard numbers with `flagtown results record {ref}`.",
             "",
         ]
     else:
@@ -452,11 +489,13 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
                 rate = _fmt(block["rate_pct"], "%")
                 shown = f"{_fmt(interval[0], '%')}–{_fmt(interval[1], '%')}" if interval else "—"
             lines.append(
-                f"| {name} | {_fmt(n)} | {_fmt(block['conversions'])} | {rate} | {shown} |"
+                f"| {plain_name(name)} | {_fmt(n)} | {_fmt(block['conversions'])} | {rate} | "
+                f"{shown} |"
             )
         if official["win_probability_pct"]:
             shown = ", ".join(
-                f"{k} {_fmt(v, '%')}" for k, v in official["win_probability_pct"].items()
+                f"{plain_name(k)} {_fmt(v, '%')}"
+                for k, v in official["win_probability_pct"].items()
             )
             lines += ["", f"Probability of being best: {shown}."]
         lines.append("")
@@ -475,8 +514,9 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
     if local["diff_pp"] is not None and not small:
         sign = "+" if local["diff_pp"] >= 0 else "−"
         detail = (
-            f"{treatment} − {control}: {sign}{_fmt(abs(local['diff_pp']))} points · "
-            f"P({treatment} converts better) {_fmt(local['prob_treatment_better_pct'], '%')} "
+            f"{plain_name(treatment)} − {plain_name(control)}: {sign}"
+            f"{_fmt(abs(local['diff_pp']))} points · P({plain_name(treatment)} converts better) "
+            f"{_fmt(local['prob_treatment_better_pct'], '%')} "
             f"(local mirror, {method['prior']} prior). "
         )
     elif local["diff_pp"] is not None:
@@ -488,7 +528,7 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
         "",
         "## By segment",
         "",
-        f"| Segment | {control} | {treatment} |",
+        f"| Segment | {plain_name(control)} | {plain_name(treatment)} |",
         "|---|---|---|",
     ]
     for name, block in local["segments"].items():
@@ -496,22 +536,24 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
             rate_cell(block[v]["conversions"], block[v]["exposures"], block[v]["rate_pct"], min_n)
             for v in (control, treatment)
         ]
-        lines.append(f"| {name} | {cells[0]} | {cells[1]} |")
+        lines.append(f"| {plain_name(name)} | {cells[0]} | {cells[1]} |")
     lines += ["", "## Why", "", narrative.why, "", f"**Most surprising:** {narrative.surprise}", ""]
     for v in (control, treatment):
-        lines.append(f"- Top reasons, {v}: {_reasons(local['top_reasons'][v], 5)}")
+        lines.append(f"- Top reasons, {plain_name(v)}: {_reasons(local['top_reasons'][v], 5)}")
     lines.append("")
     for v in (control, treatment):
         for quote in facts["quotes"][v]:
             bundle = facts.get("bundle")
             label = (
-                f" ⚠️ false price claim: the {bundle['word']} {bundle['claim']}"
+                f" (false price claim: the {bundle['word']} {bundle['claim']})"
                 if quote.get("false_price_claim") and bundle
                 else ""
             )
+            decision = DECISION_WORDS.get(quote["decision"], plain_words(quote["decision"]))
+            tags = ", ".join(plain_words(t) for t in quote["reason_tags"])
             lines.append(
-                f"> “{quote['final_thought']}” — {quote['name']} ({quote['citizen_id']}, saw {v}, "
-                f"{quote['decision']}; {', '.join(quote['reason_tags'])}){label}"
+                f"> “{quote['final_thought']}” — {quote['name']} ({quote['citizen_id']}, saw "
+                f"{plain_name(v)}, {decision}; {tags}){label}"
             )
             lines.append(">")
     if lines[-1] == ">":
@@ -530,18 +572,18 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
         "",
         "## Guardrail",
         "",
-        f"- `felt_pushy` among decided citizens: {control} {pushy_cell(control)} · "
-        f"{treatment} {pushy_cell(treatment)}",
-        f"- Budget: {control} {quality['budget_repairs'][control]} repaired once, "
-        f"{quality['over_budget_errors'][control]} still over · {treatment} "
+        f"- Felt pushy, among citizens who decided: {plain_name(control)} "
+        f"{pushy_cell(control)} · {plain_name(treatment)} {pushy_cell(treatment)}",
+        f"- Budget: {plain_name(control)} {quality['budget_repairs'][control]} repaired once, "
+        f"{quality['over_budget_errors'][control]} still over · {plain_name(treatment)} "
         f"{quality['budget_repairs'][treatment]} repaired once, "
         f"{quality['over_budget_errors'][treatment]} still over (over-budget carts are errors, "
         "never decisions)",
         *(
             [
                 f"- {believers['total']} citizens believed the {bundle['word']} was cheaper; it "
-                f"{bundle['claim']} ({control} {believers['by_variant'][control]}, {treatment} "
-                f"{believers['by_variant'][treatment]})."
+                f"{bundle['claim']} ({plain_name(control)} {believers['by_variant'][control]}, "
+                f"{plain_name(treatment)} {believers['by_variant'][treatment]})."
             ]
             if bundle
             else []
@@ -556,13 +598,23 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
         narrative.next_steps,
         "",
     ]
+    states = {
+        "new": "new, waiting for approval",
+        "replacing": "new, replaces an earlier copy of the same suggestion",
+        "pending": "proposed earlier, still waiting for approval",
+        "approved": "approved earlier, not run yet",
+    }
     for item in facts.get("proposals") or []:
+        state = states.get(item.get("state", "new"), item.get("state", "new"))
         lines += [
-            f"- **{item['title']}** (`{item['id']}`, {item['kind']}, {item['environment']}, risk "
-            f"{item['risk']}, {'reversible' if item['reversible'] else 'not reversible'})",
+            f"- **{item['title']}** ({plain_words(item['kind'])} · {item['environment']} · risk "
+            f"{item['risk']} · {'reversible' if item['reversible'] else 'not reversible'} · "
+            f"{state} · id `{item['id']}`)",
             f"  {item['rationale']}",
         ]
         lines += [f"  - `{command}`" for command in item["commands"]]
+    for item in facts.get("proposals_not_repeated") or []:
+        lines.append(f"- Not proposed again: {item['title']} ({item['why']}).")
     if facts.get("proposals"):
         lines += [
             "",
@@ -578,8 +630,13 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
             "---",
             f"*Memo `{facts.get('memo_id')}`. The Mayor took {_fmt(mayor.get('duration_s'))} s "
             f"(facts, narrative and proposals). The documented manual baseline for the same memo "
-            f"is about {mayor.get('manual_baseline_min')} min (an estimate, "
-            f"{mayor.get('manual_baseline_decision')}). Every number "
+            f"is about {mayor.get('manual_baseline_min')} min (an estimate"
+            + (
+                f", {mayor['manual_baseline_decision']}"
+                if mayor.get("manual_baseline_decision")
+                else ""
+            )
+            + "). Every number "
             "above comes from the facts and is checked.*",
         ]
     return "\n".join(lines).rstrip("\n") + "\n"

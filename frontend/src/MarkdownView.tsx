@@ -63,6 +63,6 @@ function block(node: Block, index: number): ReactNode {
   }
 }
 
-export function Markdown({ source }: { source: string }) {
+export function MarkdownView({ source }: { source: string }) {
   return <div className="markdown">{parseMarkdown(source).map(block)}</div>;
 }

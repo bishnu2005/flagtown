@@ -39,6 +39,7 @@ Error codes include `validation_error` (422), `bad_request` (400), `not_found` /
 | `POST /api/stall/cart` | Add to cart: sends add_to_cart | — | `CartRequest` | 200 `CartResponse` |
 | `GET /stall` | The calibration page for real people | — | — | 200 — |
 | `POST /api/mayor/brief/{run_id}` | Generate the Mayor's memo and proposals for a finished run | `use_llm`: boolean, default true | — | 201 `BriefResponse` |
+| `GET /api/mayor/memos` | A run's memos, newest first | `run_id`: string, required | — | 200 `list[MemoOut]` |
 | `GET /api/mayor/memos/{memo_id}` | One memo | — | — | 200 `MemoOut` |
 | `GET /api/mayor/proposals` | Proposals, newest first | `status`: string or null<br>`run_id`: string or null | — | 200 `list[ProposalOut]` |
 | `POST /api/mayor/proposals/{proposal_id}/approve` | Approve (Production needs the typed environment name) | — | `ApproveRequest` | 200 `ProposalOut` |
@@ -509,6 +510,7 @@ The official result: typed in from the dashboard, or fetched from Flagsmith's AP
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `run_id` | string | yes |  |
+| `label` | string | yes | A name for people: "Run 3", "Test run 1", "Recording: demo run" |
 | `scenario` | string | yes |  |
 | `environment` | string | yes |  |
 | `mode` | string | yes |  |
@@ -526,6 +528,7 @@ The official result: typed in from the dashboard, or fetched from Flagsmith's AP
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `run_id` | string | yes |  |
+| `label` | string | yes | A name for people, e.g. "Recording: demo run" |
 | `folder` | string | yes |  |
 | `scenario` | string | yes |  |
 | `environment` | string | yes |  |

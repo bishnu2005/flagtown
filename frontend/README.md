@@ -32,13 +32,13 @@ For hot reload while editing, keep `make dev` running and start `make ui-dev`; i
 
 | Part | Where the data comes from |
 |---|---|
-| Run picker | `GET /api/samples` (committed live recordings) and `GET /api/runs` (live runs only; mock runs are never listed) |
+| Run picker | `GET /api/runs` (your live runs, by name: Run 1, Run 2, …; mock runs are never listed) and `GET /api/samples` (recordings that ship with FlagTown) |
 | Town | The run's WebSocket events: `citizen.spawned` puts a citizen at their real home tile, `citizen.assigned` gives them their variant's flag, `citizen.decided` their bubble and icon |
 | Decisions | `citizen.decided`, `citizen.error` and `citizen.excluded` events, or `GET /api/runs/{run_id}/decisions` for a finished run. Errors and exclusions are shown as such, never as decisions |
 | Citizen panel | `GET /api/runs/{run_id}/decisions/{citizen_id}`: the persona, the exact page text the citizen read, their decision and reasons |
 | Results | `stats.updated` events or `GET /api/runs/{run_id}/stats`: the local mirror per variant (fewer than 10 visitors reads "too few", as in the Mayor's memo), reasons, the `felt_pushy` guardrail, and Flagsmith's official result once recorded |
 | Experiment | `GET /api/config?scenario=`: name, hypothesis, flag, metric and variants of the run's own scenario pack |
-| Mayor | `POST /api/mayor/brief/{run_id}`, proposals, approval (the server says what must be typed to confirm), dry run, execute, and the audit log |
+| Mayor | `POST /api/mayor/brief/{run_id}` and `GET /api/mayor/memos`: the report; every open suggestion with approval (the server says what must be typed to confirm), preview, run, and the history |
 
 Live runs started from the UI always run in Development. The official Production run is started
 from the CLI after pre-registration (see `../docs/EXPERIMENT.md`).

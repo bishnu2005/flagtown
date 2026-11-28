@@ -1,5 +1,6 @@
+import { withoutEmoji } from "../format";
 import { COLS, PLAZA, ROWS, STALL, TILE, inside, type Point } from "./geometry";
-import { lookFor, tileNoise, variantColor } from "./palette";
+import { iconPixels, lookFor, tileNoise, variantColor, type IconKind } from "./palette";
 import type { Resident, Scene, Sprite } from "./scene";
 
 interface Pen {
@@ -156,19 +157,8 @@ function person(pen: Pen, sprite: Sprite, at: Point, now: number, moving: boolea
   }
 }
 
-const ICONS: Record<string, string> = {
-  add_to_cart: "🛒",
-  leave: "👋",
-  error: "⚠️",
-  excluded: "❔",
-  thinking: "💭",
-};
-
-function icon(ctx: CanvasRenderingContext2D, glyph: string, x: number, y: number, size: number): void {
-  ctx.font = `${size}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "bottom";
-  ctx.fillText(glyph, x, y);
+function icon(pen: Pen, kind: IconKind, cx: number, bottom: number): void {
+  for (const p of iconPixels(kind)) rect(pen, cx - 3.5 + p.x, bottom - 7 + p.y, 1, 1, p.color);
 }
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, width: number, lines: number): string[] {
@@ -335,16 +325,21 @@ export function drawFrame(canvas: HTMLCanvasElement, scene: Scene, now: number, 
       rect(pen, cx, top - 1, 1, 1, "#111827");
     }
   }
-  const iconSize = Math.max(10, Math.round(7 * pen.scale));
+  const kinds: Record<string, IconKind> = {
+    add_to_cart: "added",
+    leave: "left",
+    error: "error",
+    excluded: "excluded",
+  };
   for (const { sprite, at } of placed) {
     if (sprite.phase !== "waiting") continue;
-    const glyph = sprite.outcome ? ICONS[sprite.outcome] : ICONS.thinking;
-    icon(ctx, glyph, at.x * TILE * pen.scale, (at.y * TILE - 14) * pen.scale, iconSize);
+    icon(pen, sprite.outcome ? kinds[sprite.outcome] : "reading", at.x * TILE + 1, at.y * TILE - 13);
   }
   const taken: Box[] = [];
   for (const sprite of scene.speaking(now)) {
     const at = scene.position(sprite, now);
     bubble(ctx, `“${sprite.thought}”`, at.x * TILE * pen.scale, (at.y * TILE - 20) * pen.scale, paint.dpr, taken);
   }
-  if (scene.banner) bannerRibbon(ctx, scene.banner, pen.scale, paint.dpr);
+  const banner = scene.banner ? withoutEmoji(scene.banner) : "";
+  if (banner) bannerRibbon(ctx, banner, pen.scale, paint.dpr);
 }

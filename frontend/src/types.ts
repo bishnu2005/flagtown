@@ -86,6 +86,7 @@ export interface CitizenPage {
 
 export interface RunSummary {
   run_id: string;
+  label: string;
   scenario: string;
   environment: string;
   mode: string;
@@ -106,6 +107,7 @@ export interface StartedRun {
 
 export interface Sample {
   run_id: string;
+  label: string;
   folder: string;
   scenario: string;
   environment: string;

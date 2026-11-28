@@ -1,4 +1,4 @@
-import { clockTime, plural, span } from "../format";
+import { clockTime, nice, plural, span } from "../format";
 import { variantColor } from "../town/palette";
 import type { Config, RunSummary } from "../types";
 
@@ -12,41 +12,39 @@ export function ExperimentCard({ config, run }: ExperimentCardProps) {
   const order = experiment.variants.map((v) => v.value);
   return (
     <section className="card">
-      <h2>{experiment.name}</h2>
+      <h2>What's being tested</h2>
+      <p className="lead">{experiment.name}</p>
       <p className="hypothesis">{experiment.hypothesis}</p>
       <ul className="variants">
         {experiment.variants.map((variant) => (
           <li key={variant.value}>
             <i className="swatch" style={{ background: variantColor(variant.value, order) }} />
             <div>
-              <b>{variant.value}</b> <span className="muted">({variant.role})</span>
+              <b>{nice(variant.value)}</b>{" "}
+              <span className="muted">{variant.role === "control" ? "the current version" : "the new version"}</span>
               <div className="muted">{variant.description}</div>
             </div>
           </li>
         ))}
       </ul>
       <dl className="facts">
-        <dt>Flag</dt>
+        <dt>Success means</dt>
+        <dd>{nice(experiment.metric_event)}</dd>
+        <dt>Split</dt>
         <dd>
-          <code>{experiment.flag}</code> · split {experiment.split} · {experiment.rollout_percent}% rollout
+          {experiment.split} for {experiment.rollout_percent === 100 ? "everyone" : `${experiment.rollout_percent}% of visitors`}
         </dd>
-        <dt>Metric</dt>
+        <dt>In Flagsmith</dt>
         <dd>
-          <code>{experiment.metric_event}</code>
+          flag <code>{experiment.flag}</code>
         </dd>
-        <dt>Run</dt>
+        <dt>This run</dt>
         <dd>
-          <code>{run.run_id}</code> · {run.environment} · {run.mode} · {run.status} ·{" "}
-          {plural(run.population_size, "citizen")}
+          {run.label} · {nice(run.environment)} · {plural(run.population_size, "citizen")} · {clockTime(run.started_at)} ·{" "}
+          took {span(run.started_at, run.ended_at)}
         </dd>
-        <dt>When</dt>
-        <dd>
-          {clockTime(run.started_at)} · {span(run.started_at, run.ended_at)}
-        </dd>
-        <dt>Citizens</dt>
-        <dd>
-          {run.model ? <code>{run.model}</code> : "—"} · prompt <code>{run.prompt_version ?? "—"}</code>
-        </dd>
+        <dt>Citizens' AI</dt>
+        <dd>{run.model ?? "—"}</dd>
       </dl>
     </section>
   );

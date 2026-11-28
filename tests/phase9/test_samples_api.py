@@ -13,8 +13,7 @@ import json
 
 from support.api import ROUTES_BY_PHASE, app_routes, check, check_error, wait_for_status
 
-from flagtown.api.samples import committed_samples
-from flagtown.sim.replay import SAMPLES_DIR
+from flagtown.sim.replay import SAMPLES_DIR, committed_samples
 
 COVERED: set[tuple[str, str]] = set()
 DEMO = SAMPLES_DIR / "demo-run"
@@ -121,3 +120,30 @@ def test_every_run_summary_names_its_scenario_pack(client) -> None:
         snapshot = ws.receive_json()
     assert snapshot["type"] == "snapshot"
     assert snapshot["data"]["run"]["scenario"] == "data_recharge"
+
+
+@covers(("GET", "/api/mayor/memos"))
+def test_a_runs_memos_are_listed_newest_first(client) -> None:
+    client.post(f"/api/samples/{DEMO_ID}/import")
+    assert (
+        check(
+            client,
+            "GET",
+            "/api/mayor/memos",
+            client.get("/api/mayor/memos", params={"run_id": DEMO_ID}),
+        )
+        == []
+    )
+    made = []
+    for _ in range(2):
+        response = client.post(f"/api/mayor/brief/{DEMO_ID}", params={"use_llm": "false"})
+        assert response.status_code == 201, response.text
+        made.append(response.json()["memo"]["memo_id"])
+    listed = check(
+        client,
+        "GET",
+        "/api/mayor/memos",
+        client.get("/api/mayor/memos", params={"run_id": DEMO_ID}),
+    )
+    assert [m["memo_id"] for m in listed] == list(reversed(made))
+    assert all(m["run_id"] == DEMO_ID for m in listed)

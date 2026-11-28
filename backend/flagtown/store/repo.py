@@ -187,6 +187,16 @@ class Repo:
         with Session(self.engine) as session:
             return session.get(MemoRow, memo_id)
 
+    def list_memos(self, run_id: str, limit: int = 20) -> list[MemoRow]:
+        with Session(self.engine) as session:
+            query = (
+                select(MemoRow)
+                .where(MemoRow.run_id == run_id)
+                .order_by(MemoRow.created_at.desc())  # type: ignore[attr-defined]
+                .limit(limit)
+            )
+            return list(session.exec(query).all())
+
     def add_proposal(self, row: ProposalRow) -> ProposalRow:
         with Session(self.engine) as session:
             session.add(row)

@@ -20,6 +20,8 @@ The states run `pending → approved | rejected → executed | failed`, and no o
 
 from __future__ import annotations
 
+import json
+import re
 import shlex
 from collections import Counter
 from collections.abc import Callable
@@ -118,6 +120,9 @@ class ProposalDraft:
     reversible: bool
     commands: list[Command] = field(default_factory=list)
 
+    def signature(self) -> str:
+        return change_signature(self.kind, self.environment, [c.argv for c in self.commands])
+
     def describe(self, proposal_id: str) -> dict[str, Any]:
         return {
             "id": proposal_id,
@@ -129,6 +134,26 @@ class ProposalDraft:
             "reversible": self.reversible,
             "commands": [c.display for c in self.commands],
         }
+
+
+def _words(key: str) -> str:
+    return re.sub(r"[_\s]+", " ", key).strip()
+
+
+def _name(key: str) -> str:
+    text = _words(key)
+    return text[:1].upper() + text[1:]
+
+
+def change_signature(kind: str, environment: str, argvs: list[list[str]]) -> str:
+    """What a proposal changes, so the same change isn't proposed twice.
+
+    A project-wide flag is created once, whatever its description says, so its signature is the
+    flag it creates. Anything else is the same change when its commands are identical.
+    """
+    if kind in PROJECT_WIDE_KINDS:
+        return json.dumps([kind, argvs[0][:4] if argvs else []])
+    return json.dumps([kind, environment, argvs])
 
 
 def _cli(*args: str, project_id: Any = None, environment_key: str | None = None) -> list[str]:
@@ -153,12 +178,12 @@ def _toggle(
         rationale = (
             "The festival banner was off for this whole run, so no citizen could react to it. "
             "Turning it on for the next Development run tests whether it draws visitors in "
-            "(the curious_banner reason) without touching either menu."
+            "(the reason citizens tag as curious banner) without touching either menu."
         )
     else:
         rationale = (
-            f"The festival banner was on during this run, and citizens cited curious_banner "
-            f"{curious} times. Turning it off puts Development back to the baseline."
+            f"The festival banner was on during this run, and citizens gave curious banner as a "
+            f"reason {curious} times. Turning it off puts Development back to the baseline."
         )
     return ProposalDraft(
         kind="toggle_flag",
@@ -239,14 +264,15 @@ def _followup(
             )
         )
     links = " ".join(
-        f"{ideas[tag][0]} answers {tag} ({n} citizens left giving it): {ideas[tag][1]}."
+        f"`{ideas[tag][0]}` answers {_words(tag)} ({n} citizens left giving it): {ideas[tag][1]}."
         for tag, n in ranked
     )
     return ProposalDraft(
         kind="create_followup_flag",
-        title=f"Create the follow-up flag {name} (project-wide, off, no experiment)",
+        title="Create a follow-up flag for the next test (off everywhere, no experiment)",
         rationale=(
-            f"{links} Flagsmith features are project-wide, so {name} will exist in every "
+            f"A new flag, `{name}`, with one variant per top reason for leaving. {links} "
+            f"Flagsmith features are project-wide, so `{name}` will exist in every "
             "environment, Production included, switched off there too. That's why approving it "
             'needs "production" typed. Every variant starts at weight 0 and the flag starts '
             "off, so nobody sees any of them until someone sets up a new experiment."
@@ -272,17 +298,17 @@ def _set_winner(
     weight = "100" if winner == treatment else "0"
     p = (facts.get("official") or {}).get("win_probability_pct", {}).get(treatment)
     evidence = (
-        f"gives {treatment} a {p}% probability of being best"
+        f"gives {_name(treatment)} a {p}% probability of being best"
         if p is not None
-        else f"names {winner} as the winner"
+        else f"names {_name(winner)} as the winner"
     )
     return ProposalDraft(
         kind="set_winner_value",
-        title=f"Roll out {winner} to everyone in Production",
+        title=f"Roll out {_name(winner)} to everyone in Production",
         rationale=(
             f"Flagsmith's official result {evidence}. The flag is locked while the experiment "
             f"runs, so first end the experiment in the dashboard (MT-14). Then this sets "
-            f"{treatment}'s weight to {weight}%, so every visitor gets {winner}."
+            f"{_name(treatment)}'s weight to {weight}%, so every visitor gets {_name(winner)}."
         ),
         environment="production",
         risk="high",

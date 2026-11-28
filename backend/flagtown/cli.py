@@ -4,6 +4,7 @@ Today: `serve`, `version`, `doctor [--env | --offline]` and `provision --env`. L
 `personas`, `run`, `replay`, `stats`, `results`, `mayor` and `export-sample`.
 """
 
+import json
 from pathlib import Path
 from typing import Annotated
 
@@ -32,6 +33,32 @@ def _load_or_exit() -> Settings:
     except ConfigError as exc:
         console.print(f"[bold red]Config error[/]\n{exc}")
         raise typer.Exit(1) from None
+
+
+def _run_id(ref: str) -> str:
+    """A run id from what a person types: the id, "3", "run 3", "test run 2" or "latest"."""
+    from flagtown.sim.names import ALL_RUNS, resolve_run
+    from flagtown.store.db import make_engine
+    from flagtown.store.repo import Repo
+
+    rows = Repo(make_engine(_load_or_exit().database_url)).list_runs(limit=ALL_RUNS)
+    found = resolve_run(ref, rows)
+    if found is not None:
+        return found
+    if ref.startswith("run_"):
+        return ref  # a recording that isn't in the database yet (replay reads files)
+    console.print(f"[bold red]No run called {ref!r}.[/] List them with: uv run flagtown runs")
+    raise typer.Exit(1)
+
+
+def _run_name(run_id: str, settings: Settings) -> str:
+    from flagtown.sim.names import ALL_RUNS, run_names
+    from flagtown.store.db import make_engine
+    from flagtown.store.repo import Repo
+
+    return run_names(Repo(make_engine(settings.database_url)).list_runs(limit=ALL_RUNS)).get(
+        run_id, run_id
+    )
 
 
 def _check_env(env: str | None) -> None:
@@ -310,8 +337,11 @@ def run(
                     current.outcomes, manager.people, bundle_word=bundle_word(current.scenario)
                 )
             )
+            name = _run_name(current.run_id, settings)
             console.print(
-                f"\nRecording: runs/{current.run_id}/events.jsonl · status {current.status}"
+                f"\n{name} ({current.run_id}) · status {current.status} · recording "
+                f"runs/{current.run_id}/events.jsonl\nNext: uv run flagtown mayor brief "
+                f"{name.split()[-1]}"
             )
         finally:
             await manager.shutdown()  # lets in-flight citizens finish, closes the LLM client
@@ -324,6 +354,55 @@ def run(
         raise typer.Exit(1) from None
 
 
+@app.command("runs")
+def runs_cmd(
+    tests: Annotated[bool, typer.Option("--tests", help="Also list test (mock) runs.")] = False,
+    ids: Annotated[bool, typer.Option("--ids", help="Also show each run's id.")] = False,
+) -> None:
+    """List runs by name (Run 1, Run 2, …). Any command takes the name, the number or the id."""
+    from datetime import datetime
+
+    from flagtown.sim.names import ALL_RUNS, run_names
+    from flagtown.store.db import make_engine
+    from flagtown.store.repo import Repo
+
+    settings = _load_or_exit()
+    rows = Repo(make_engine(settings.database_url)).list_runs(limit=ALL_RUNS)
+    names = run_names(rows)
+    table = Table(title="Runs (newest first)")
+    for column in ("Name", "Where", "Citizens", "Bought", "Status", "Started") + (
+        ("Id",) if ids else ()
+    ):
+        table.add_column(column)
+    shown = 0
+    for row in rows:
+        if row.mode == "mock" and not tests:
+            continue
+        totals = json.loads(row.totals_json or "{}")
+        started = (
+            datetime.fromisoformat(row.started_at.replace("Z", "+00:00")).astimezone()
+            if row.started_at
+            else None
+        )
+        table.add_row(
+            names[row.run_id],
+            row.environment.capitalize() + (" (test)" if row.mode == "mock" else ""),
+            str(row.population_size),
+            str(totals.get("conversions", "—")),
+            row.status,
+            started.strftime("%d %b %H:%M") if started else "—",
+            *((row.run_id,) if ids else ()),
+        )
+        shown += 1
+    if shown == 0:
+        console.print(
+            "No runs yet. Start one with: uv run flagtown run --env development --size 20"
+        )
+        return
+    console.print(table)
+    console.print("Use a name or number anywhere, e.g. [bold]uv run flagtown mayor brief 3[/]")
+
+
 @app.command("decisions")
 def decisions_cmd(
     run_id: Annotated[str, typer.Argument()],
@@ -334,6 +413,7 @@ def decisions_cmd(
     out: Annotated[Path | None, typer.Option(help="Also write the Markdown to this file.")] = None,
 ) -> None:
     """Show a run's decisions and its variant-blind realism report (no hand-picking)."""
+    run_id = _run_id(run_id)
     from rich.markdown import Markdown
 
     from flagtown.personas.generator import load_personas
@@ -374,10 +454,11 @@ def decisions_cmd(
 
 @app.command()
 def replay(
-    run_id: Annotated[str, typer.Argument(help="e.g. run_20261128-1200_dev_ab3k")],
+    run_id: Annotated[str, typer.Argument(help='A run: "3", "run 3", "latest" or its id.')],
     speed: Annotated[float, typer.Option(help="0.25–8× the original pace.")] = 1.0,
 ) -> None:
     """Re-stream a recorded run in the terminal. Never calls Flagsmith or the LLM."""
+    run_id = _run_id(run_id)
     import asyncio
 
     from flagtown.sim.replay import find_recording, replay_events
@@ -405,13 +486,16 @@ def replay(
 
 @app.command("export-sample")
 def export_sample_cmd(
-    run_id: Annotated[str, typer.Argument(help="A finished run in runs/.")],
+    run_id: Annotated[
+        str, typer.Argument(help='A finished run: "3", "run 3", "latest" or its id.')
+    ],
     to: Annotated[Path, typer.Option("--to", help="Where to write the sample.")] = Path(
         "samples/demo-run"
     ),
     force: Annotated[bool, typer.Option(help="Replace an existing sample.")] = False,
 ) -> None:
     """Copy a finished recording into samples/ (checked first) so it can be committed."""
+    run_id = _run_id(run_id)
     from flagtown.sim.export import export_sample
 
     settings = _load_or_exit()
@@ -604,10 +688,13 @@ def _proposals_table(rows) -> Table:
 
 @mayor_app.command("brief")
 def mayor_brief(
-    run_id: Annotated[str, typer.Argument(help="A finished run.")],
+    run_id: Annotated[
+        str, typer.Argument(help='A finished run: "3", "run 3", "latest" or its id.')
+    ],
     no_llm: Annotated[bool, typer.Option("--no-llm", help="Template narrative only.")] = False,
 ) -> None:
     """Write the Mayor's memo and proposals for a finished run."""
+    run_id = _run_id(run_id)
     import asyncio
 
     from rich.markdown import Markdown
@@ -719,6 +806,17 @@ def mayor_approve(
     )
 
 
+@mayor_app.command("tidy")
+def mayor_tidy() -> None:
+    """Close open copies of the same suggestion (keeps the approved or newest one, audited)."""
+    mayor = _mayor_service(_load_or_exit())
+    closed = mayor.tidy("cli")
+    if closed:
+        console.print(f"Closed {len(closed)} copies as replaced: {', '.join(closed)}")
+    else:
+        console.print("No copies: every open suggestion is a different change.")
+
+
 @mayor_app.command("reject")
 def mayor_reject(
     proposal_id: Annotated[str, typer.Argument()],
@@ -769,6 +867,7 @@ def results_record(
     ] = None,
 ) -> None:
     """Type in the official numbers from the Flagsmith dashboard's Results panel."""
+    run_id = _run_id(run_id)
     import json as json_module
 
     from pydantic import ValidationError
@@ -831,6 +930,7 @@ def results_record(
 @results_app.command("fetch")
 def results_fetch(run_id: Annotated[str, typer.Argument()]) -> None:
     """Read the official result from Flagsmith's experiment results API and record it."""
+    run_id = _run_id(run_id)
     from flagtown.mayor.results import fetch_result, record_result
 
     settings = _load_or_exit()

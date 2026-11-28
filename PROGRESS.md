@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 10:19 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 11:01 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -35,6 +35,17 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 10:19 IST
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-28 11:01 IST — Plain names and a clearer Mayor (D-036)
+- Built:
+  - Runs named Run 1, Run 2… in the UI, API and CLI (`flagtown runs`, `mayor brief 4`, `latest`).
+  - Plain words and no emojis in the UI and the memo.
+  - A Mayor tab that explains itself.
+  - Suggestions never duplicated (reuse approved ones, replace pending copies, `mayor tidy`).
+  - `GET /api/mayor/memos`.
+- Gate: offline all pass except Gate 9's RESULTS check (waits for the official run) · UI tests 50.
+- Next:
+  - The user runs `flagtown provision --env production --confirm-environment production` and the official run.
+  - Optionally `flagtown provision --env development --scenario data_recharge` for a live run of the second scenario.
 ### 2026-11-28 10:19 IST — Phase 9 docs written
 - Built:
   - README with every required section and a real town screenshot.

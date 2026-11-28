@@ -41,3 +41,45 @@ export function lookFor(seed: number): Look {
 export function tileNoise(x: number, y: number): number {
   return Math.floor(random(x * 7919 + y * 104729 + 17)() * 100);
 }
+
+export type IconKind = "added" | "left" | "reading" | "error" | "excluded";
+
+export interface PixelIconSpec {
+  rows: string[];
+  colors: Record<string, string>;
+}
+
+export const ICONS: Record<IconKind, PixelIconSpec> = {
+  added: {
+    rows: [".BBBBB.", "BBBBBWB", "BBBBWBB", "BWBWBBB", "BBWBBBB", "BBBBBBB", ".BBBBB."],
+    colors: { B: "#1f9d55", W: "#ffffff" },
+  },
+  left: {
+    rows: [".BBBBB.", "BWBBBWB", "BBWBWBB", "BBBWBBB", "BBWBWBB", "BWBBBWB", ".BBBBB."],
+    colors: { B: "#7b8794", W: "#ffffff" },
+  },
+  reading: {
+    rows: [".KKKKK.", "KWWWWWK", "KWWWWWK", "KWKWKWK", "KWWWWWK", ".KKKKK.", "..K...."],
+    colors: { K: "#4b5563", W: "#ffffff" },
+  },
+  error: {
+    rows: [".BBBBB.", "BBBWBBB", "BBBWBBB", "BBBWBBB", "BBBBBBB", "BBBWBBB", ".BBBBB."],
+    colors: { B: "#c0392b", W: "#ffffff" },
+  },
+  excluded: {
+    rows: [".BBBBB.", "BBWWWBB", "BBBBWBB", "BBBWBBB", "BBBBBBB", "BBBWBBB", ".BBBBB."],
+    colors: { B: "#9aa3ad", W: "#ffffff" },
+  },
+};
+
+export function iconPixels(kind: IconKind): { x: number; y: number; color: string }[] {
+  const spec = ICONS[kind];
+  const pixels: { x: number; y: number; color: string }[] = [];
+  spec.rows.forEach((row, y) => {
+    [...row].forEach((cell, x) => {
+      const color = spec.colors[cell];
+      if (color) pixels.push({ x, y, color });
+    });
+  });
+  return pixels;
+}

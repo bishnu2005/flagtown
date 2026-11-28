@@ -489,3 +489,27 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
 - **Decision:** the decision the footer cites is now a fact (`facts.mayor.manual_baseline_decision`), and the footer renders it from there. The check itself is unchanged and no test was loosened.
 - **Why:** every number in a memo must come from its facts on any day (B15.2).
 - **Consequences:** `tests/phase9/test_memo_dates.py` renders the memo with run dates on three different days and requires zero violations. It fails without this fix.
+
+## D-036 Plain names, a Mayor that explains itself and never repeats a suggestion — 2026-11-28 11:01 IST
+- **Context:** the user found the UI hard to read and the Mayor confusing:
+  - names like `run_20261127-1615_dev_6tlh`, `a_la_carte` and `add_to_cart`, plus emojis;
+  - they ran a 20-citizen run and "the Mayor did nothing" (nothing asked it to write a report);
+  - each new report copied the same two suggestions again.
+- **Decision:**
+  - **Run names:** runs get a `label` (API, UI and CLI): Run 1, Run 2, … for live runs in creation order, "Test run N" for mock runs, and "Recording: <folder>" for committed recordings.
+    - The CLI accepts the name, the number or `latest` anywhere it takes a run.
+    - `flagtown runs` lists them, and the run id stays the real key underneath.
+  - **The UI uses plain words:** "A la carte", "Bought", "Waiting for you", "Development, the test environment". Emojis are gone: the town draws its own pixel icons.
+  - **The Mayor tab** explains its three steps before anything else. A finished live run shows "Go to the Mayor".
+  - **The memo** uses plain names in its prose and tables. Real Flagsmith keys stay only in code formatting (flag keys, the commands that will run), and the LLM's narrative gets the same substitution.
+  - **Suggestions are never kept open twice for the same change** ("signature": the same kind, environment and commands; a project-wide flag counts once by its name):
+    - an approved one is reused;
+    - a pending one is proposed afresh from the new run, and the older copies are closed (pending → rejected, decided by the Mayor, "replaced by …", audited);
+    - one already done, or turned down by a person for that run, isn't proposed again.
+  - `flagtown mayor tidy` (also run at the start of every report) closes copies left from before. It closed 2 in the local database.
+  - **New route:** `GET /api/mayor/memos?run_id=` lists a run's reports, since a report may now create no new suggestion.
+- **Why not a new "superseded" status:** the brief's state machine has exactly four legal moves (B15.3, tested in Gate 6). Closing a copy uses the legal pending → rejected move, and is labelled as a replacement, not a refusal.
+- **Tests:**
+  - `tests/phase9/test_plain_names.py` covers names, the resolver, the memo's plain prose with no emoji, replacing and reusing, and tidy.
+  - Three expected strings in Phase 6 tests changed to the plain format (`| A la carte | …`, the narrative's plain verdict, "`budget_pick` answers over budget"). What they check is unchanged.
+- **Still the user's step:** `flagtown provision` for the second scenario pack (and for Production) was refused by the session's safety check, so it's listed for the user to run.

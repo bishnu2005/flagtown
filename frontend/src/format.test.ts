@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SMALL_SAMPLE, conversionCell, humanize, percent, plural, rupees, span } from "./format";
+import { SMALL_SAMPLE, conversionCell, humanize, nice, percent, place, plural, runRef, rupees, span, statusWords, withoutEmoji, words } from "./format";
 
 describe("percent", () => {
   it("shows whole percents without decimals and others with one", () => {
@@ -18,8 +18,8 @@ describe("percent", () => {
 
 describe("conversionCell", () => {
   it("says too few below the Mayor's small-sample cutoff", () => {
-    expect(conversionCell({ exposures: SMALL_SAMPLE - 1, conversion_rate: 1 })).toBe(`n=${SMALL_SAMPLE - 1}, too few`);
-    expect(conversionCell({ exposures: 0, conversion_rate: null })).toBe("n=0, too few");
+    expect(conversionCell({ exposures: SMALL_SAMPLE - 1, conversion_rate: 1 })).toBe(`too few (${SMALL_SAMPLE - 1})`);
+    expect(conversionCell({ exposures: 0, conversion_rate: null })).toBe("too few (0)");
   });
 
   it("shows the rate from the cutoff up", () => {
@@ -50,5 +50,32 @@ describe("text helpers", () => {
     expect(span("2026-11-27T17:38:48Z", "2026-11-27T17:43:52Z")).toBe("5 min 4 s");
     expect(span("2026-11-27T17:38:48Z", "2026-11-27T17:39:00Z")).toBe("12 s");
     expect(span(null, "2026-11-27T17:39:00Z")).toBe("—");
+  });
+});
+
+describe("plain names", () => {
+  it("turns keys into readable names, without underscores", () => {
+    expect(nice("a_la_carte")).toBe("A la carte");
+    expect(nice("add_to_cart")).toBe("Add to cart");
+    expect(words("budget_students")).toBe("budget students");
+  });
+
+  it("says where a change happens and what state it's in", () => {
+    expect(place("development")).toContain("test environment");
+    expect(place("production")).toContain("live environment");
+    expect(place("project (all environments, created off)")).toContain("Every environment");
+    expect(statusWords("pending")).toBe("Waiting for you");
+    expect(statusWords("rejected")).toBe("Turned down");
+    expect(statusWords("rejected", "mayor: replaced by prop_x")).toBe("Replaced by a newer copy");
+  });
+
+  it("finds the number to type in the CLI for a run", () => {
+    expect(runRef("Run 4", "run_x")).toBe("4");
+    expect(runRef("Recording: demo run", "run_x")).toBe("run_x");
+  });
+
+  it("drops pictographs from text the town draws", () => {
+    expect(withoutEmoji("\u{1FA94} Diwali special \u2014 free upgrade")).toBe("Diwali special \u2014 free upgrade");
+    expect(withoutEmoji("Today's pick \u2B50")).toBe("Today's pick");
   });
 });

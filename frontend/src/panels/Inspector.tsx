@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, api, messageOf } from "../api";
-import { humanize, rupees } from "../format";
+import { nice, rupees, words } from "../format";
 import { variantColor } from "../town/palette";
 import type { Citizen, DecisionDetail } from "../types";
 
@@ -18,7 +18,7 @@ function itemNames(detail: DecisionDetail): string {
   for (const section of detail.menu?.sections ?? []) {
     for (const item of section.items ?? []) names.set(item.id, item.name);
   }
-  return detail.items.map((id) => names.get(id) ?? humanize(id)).join(", ");
+  return detail.items.map((id) => names.get(id) ?? words(id)).join(", ");
 }
 
 export function Inspector({ runId, citizenId, person, settled, order, onClose }: InspectorProps) {
@@ -36,7 +36,7 @@ export function Inspector({ runId, citizenId, person, settled, order, onClose }:
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        setProblem(error instanceof ApiError && error.status === 404 ? "Still at the stall: no decision saved yet." : messageOf(error));
+        setProblem(error instanceof ApiError && error.status === 404 ? "Still at the stall, deciding." : messageOf(error));
       });
     return () => {
       cancelled = true;
@@ -56,26 +56,26 @@ export function Inspector({ runId, citizenId, person, settled, order, onClose }:
         <dl className="facts">
           <dt>Who</dt>
           <dd>
-            {traits.age}, {humanize(traits.occupation)} · budget {rupees(traits.budget_inr)} ({traits.price_sensitivity} price
+            {traits.age}, {words(traits.occupation)} · budget {rupees(traits.budget_inr)} ({traits.price_sensitivity} price
             sensitivity)
           </dd>
           <dt>Today</dt>
           <dd>
-            hunger {traits.hunger_level}/5 · {traits.time_pressure} time pressure · {humanize(traits.visit_intent)} ·{" "}
+            hunger {traits.hunger_level}/5 · {traits.time_pressure} time pressure · {words(traits.visit_intent)} ·{" "}
             {traits.decision_style}
           </dd>
           <dt>Phone</dt>
           <dd>
-            {humanize(traits.device)} on {traits.network}
+            {words(traits.device)} on {traits.network}
           </dd>
           <dt>Tastes</dt>
           <dd>
-            reads {traits.preferred_language} · {humanize(traits.diet)} · {humanize(traits.tea_preference)}
+            reads {({ en: "English", hi: "Hindi" } as Record<string, string>)[traits.preferred_language] ?? traits.preferred_language} · {words(traits.diet)} · {words(traits.tea_preference)}
           </dd>
           {person && person.segments.length > 0 && (
             <>
-              <dt>Segments</dt>
-              <dd>{person.segments.map(humanize).join(", ")}</dd>
+              <dt>Groups</dt>
+              <dd>{person.segments.map(words).join(", ")}</dd>
             </>
           )}
         </dl>
@@ -87,21 +87,21 @@ export function Inspector({ runId, citizenId, person, settled, order, onClose }:
             What they did{" "}
             {detail.variant && (
               <span className="muted">
-                · saw <i className="swatch" style={{ background: variantColor(detail.variant, order) }} /> {detail.variant}
+                · saw <i className="swatch" style={{ background: variantColor(detail.variant, order) }} /> {nice(detail.variant)}
               </span>
             )}
           </h3>
           {detail.status === "decided" ? (
             <>
               <p>
-                <b>{detail.decision === "add_to_cart" ? `Added ${itemNames(detail)} · ${rupees(detail.cart_value_inr)}` : "Left without buying"}</b>
+                <b>{detail.decision === "add_to_cart" ? `Bought ${itemNames(detail)} for ${rupees(detail.cart_value_inr)}` : "Left without buying"}</b>
               </p>
               {detail.glance_thought && <p className="thought">First glance: “{detail.glance_thought}”</p>}
               {detail.final_thought && <p className="thought">Why: “{detail.final_thought}”</p>}
               <div className="chips">
                 {detail.reason_tags.map((tag) => (
                   <span className="chip" key={tag}>
-                    {humanize(tag)}
+                    {words(tag)}
                   </span>
                 ))}
               </div>
@@ -109,19 +109,19 @@ export function Inspector({ runId, citizenId, person, settled, order, onClose }:
           ) : (
             <p>
               {detail.status === "excluded"
-                ? `Not enrolled by Flagsmith (${detail.excluded_reason ?? "no reason given"}).`
-                : `No decision: ${detail.error_stage ?? "error"}. ${detail.error_message ?? ""}`}
+                ? `Flagsmith didn't let this citizen into the test (${detail.excluded_reason ?? "no reason given"}).`
+                : `Couldn't decide, so it isn't counted (${words(detail.error_stage ?? "error")}). ${detail.error_message ?? ""}`}
             </p>
           )}
           {detail.snapshot_text && (
             <>
-              <h3>What they read</h3>
+              <h3>Exactly what they read</h3>
               <pre className="snapshot">{detail.snapshot_text}</pre>
             </>
           )}
-          <p className="muted">
-            {detail.model ?? "—"} · prompt {detail.prompt_version ?? "—"}
-            {detail.latency_ms !== null ? ` · ${(detail.latency_ms / 1000).toFixed(1)} s` : ""}
+          <p className="muted small">
+            Decided by {detail.model ?? "—"}
+            {detail.latency_ms !== null ? ` in ${(detail.latency_ms / 1000).toFixed(1)} s` : ""}
           </p>
         </>
       )}

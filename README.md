@@ -140,7 +140,7 @@ make ui-setup && make ui
 make dev
 ```
 
-Then open http://127.0.0.1:8000/town/ and press "Replay the visits".
+Then open http://127.0.0.1:8000/town/ and press "Watch the visits".
 
 **Live** (real Flagsmith and a real LLM): fill `.env` as in [docs/MANUAL_SETUP.md](docs/MANUAL_SETUP.md), then:
 
@@ -160,17 +160,20 @@ uv run flagtown run --env development --size 20 --mode live
 
 ## CLI
 
-`uv run flagtown --help` lists everything. The main commands:
+`uv run flagtown --help` lists everything. Runs have plain names: `flagtown runs` lists them as
+Run 1, Run 2, … and any command takes the name, the number or `latest`, e.g.
+`uv run flagtown mayor brief 4`. The main commands:
 
 | Command | What it does |
 |---|---|
+| `runs` | Lists runs by name, newest first |
 | `doctor [--env E] [--offline]` | Checks config, keys, tools and, with `--env`, the live Flagsmith setup (read-only) |
 | `provision --env E [--dry-run]` | Creates what's missing in Flagsmith through its CLI; Production needs `--confirm-environment production` |
 | `run --env E --size N --mode live\|mock [--blind]` | Runs a simulation with a live table; the recording goes to `runs/<run_id>/` |
 | `decisions <run_id>` | A run's decisions and its variant-blind realism report |
 | `replay <run_id> --speed S` | Re-streams a recording; never calls Flagsmith or the LLM |
 | `results fetch <run_id>` · `results record <run_id>` | Reads the official result from Flagsmith's API, or records the dashboard's numbers |
-| `mayor brief\|memo\|list\|approve\|reject\|execute [--dry-run]` | The Mayor: memo, proposals, typed human approval, execution with an audit trail |
+| `mayor brief\|memo\|list\|approve\|reject\|execute [--dry-run]\|tidy` | The Mayor: report, suggestions, typed human approval, execution with an audit trail. It never keeps two open suggestions for the same change |
 | `export-sample` · `import-sample` | Commits a finished recording to `samples/`, or loads one into the database |
 | `world show\|watch` · `scenarios` · `personas generate\|show` | The festival banner, the scenario packs and the 400 citizens |
 

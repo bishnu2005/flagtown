@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { allCitizens, allDecisions, api, messageOf } from "./api";
-import { plural } from "./format";
+import { nice, plural } from "./format";
+import { PixelIcon } from "./PixelIcon";
 import { ExperimentCard } from "./panels/ExperimentCard";
 import { Feed } from "./panels/Feed";
 import { Header, type Choice } from "./panels/Header";
@@ -36,6 +37,7 @@ export function App() {
   const [picked, setPicked] = useState<string | null>(null);
   const [tab, setTab] = useState<"town" | "mayor">("town");
   const [problem, setProblem] = useState<string | null>(null);
+  const [justFinished, setJustFinished] = useState<string | null>(null);
   const peopleRef = useRef(people);
   peopleRef.current = people;
   const stream = useRef<Stream | null>(null);
@@ -94,7 +96,10 @@ export function App() {
               setRun(latest);
               dispatch({ type: "status", status: latest.status });
               dispatch({ type: "stats", stats });
-              if (!replay) await refreshLists();
+              if (!replay) {
+                await refreshLists();
+                if (latest.status !== "running") setJustFinished(latest.run_id);
+              }
             } catch (error) {
               report(error);
             }
@@ -116,11 +121,12 @@ export function App() {
         setHealth(foundHealth);
         setScenarios(foundScenarios);
         setPeople(new Map(citizens.map((c) => [c.citizen_id, c])));
-        const live = foundRuns.filter((r) => r.mode === "live");
-        const running = live.find((r) => r.status === "running");
+        const sampleIds = new Set(foundSamples.map((sample) => sample.run_id));
+        const yours = foundRuns.filter((r) => r.mode === "live" && !sampleIds.has(r.run_id));
+        const running = yours.find((r) => r.status === "running");
         if (running) setChoice({ runId: running.run_id, source: "run" });
+        else if (yours[0]) setChoice({ runId: yours[0].run_id, source: "run" });
         else if (foundSamples[0]) setChoice({ runId: foundSamples[0].run_id, source: "sample" });
-        else if (live[0]) setChoice({ runId: live[0].run_id, source: "run" });
       } catch (error) {
         if (!cancelled) report(error);
       }
@@ -136,6 +142,7 @@ export function App() {
     closeStream();
     setPicked(null);
     setRun(null);
+    setJustFinished(null);
     (async () => {
       try {
         const summary = choice.source === "sample" ? await api.importSample(choice.runId) : await api.run(choice.runId);
@@ -236,9 +243,26 @@ export function App() {
           Mayor
         </button>
       </nav>
+      {run && justFinished === run.run_id && tab === "town" && (
+        <div className="notice">
+          <span>
+            <b>{run.label} is finished.</b> The Mayor can review it and suggest what to do next.
+          </span>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              setJustFinished(null);
+              setTab("mayor");
+            }}
+          >
+            Go to the Mayor
+          </button>
+        </div>
+      )}
       {!run || !config ? (
         <main className="empty">
-          <p className="muted">{choice ? "Loading the run…" : "No runs yet. Start a live run, or add a recording to samples/."}</p>
+          <p className="muted">{choice ? "Loading the run…" : "No runs yet. Press New run to start one."}</p>
         </main>
       ) : tab === "mayor" ? (
         <MayorPanel run={run} />
@@ -253,27 +277,34 @@ export function App() {
                 allHomes={allHomes}
                 selected={picked}
                 onPick={setPicked}
-                label={`${stallName}: citizens walk to the stall, read the menu Flagsmith assigned them, and decide.`}
+                label={`${stallName}: citizens walk to the stall, read the version Flagsmith gave them, and decide.`}
               />
               {idle && (
                 <div className="stage-overlay">
                   <button type="button" className="primary big" onClick={() => watch(run.run_id, true, speed)}>
-                    Replay the visits at {speed}×
+                    Watch the visits ({speed}× speed)
                   </button>
-                  <span>{plural(view.feed.length, "citizen")} visited in this run.</span>
+                  <span>{plural(view.feed.length, "citizen")} visited in {run.label}.</span>
                 </div>
               )}
             </div>
             <div className="legend">
               {config.experiment.variants.map((variant) => (
                 <span key={variant.value}>
-                  <i className="swatch" style={{ background: variantColor(variant.value, order) }} /> flag {variant.value}
+                  <i className="swatch" style={{ background: variantColor(variant.value, order) }} /> flag: saw{" "}
+                  {nice(variant.value)}
                 </span>
               ))}
-              <span>🛒 added to cart</span>
-              <span>👋 left</span>
-              <span>💭 reading the menu</span>
-              {view.streaming && <span className="live-dot">{view.streaming === "live" ? "live" : `replay ${speed}×`}</span>}
+              <span>
+                <PixelIcon kind="reading" /> reading
+              </span>
+              <span>
+                <PixelIcon kind="added" /> bought
+              </span>
+              <span>
+                <PixelIcon kind="left" /> left
+              </span>
+              {view.streaming && <span className="live-dot">{view.streaming === "live" ? "Live" : `Replaying at ${speed}×`}</span>}
             </div>
             <Feed entries={view.feed} nameOf={nameOf} order={order} selected={picked} onPick={setPicked} />
           </section>
@@ -289,7 +320,7 @@ export function App() {
               />
             )}
             <ResultsCard
-              runId={run.run_id}
+              run={run}
               stats={view.stats}
               official={view.official}
               variants={config.experiment.variants}

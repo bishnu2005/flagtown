@@ -19,6 +19,21 @@ SPEED_MIN, SPEED_MAX = 0.25, 8.0
 SAMPLES_DIR = Path(__file__).resolve().parents[3] / "samples"  # committed recordings (B6)
 
 
+def committed_samples(samples_dir: Path = SAMPLES_DIR) -> list[tuple[Path, dict[str, Any]]]:
+    """(folder, run.json) for every committed folder with both a run.json and an events.jsonl."""
+    if not samples_dir.is_dir():
+        return []
+    found = []
+    for meta_path in sorted(samples_dir.glob("*/run.json")):
+        if not (meta_path.parent / "events.jsonl").is_file():
+            continue
+        try:
+            found.append((meta_path.parent, json.loads(meta_path.read_text(encoding="utf-8"))))
+        except (ValueError, OSError):
+            continue
+    return found
+
+
 def find_recording(runs_dir: Path, run_id: str, samples_dir: Path = SAMPLES_DIR) -> Path:
     """runs/<run_id>/events.jsonl, else a committed sample with that run_id (fresh clones)."""
     path = Path(runs_dir) / run_id / "events.jsonl"

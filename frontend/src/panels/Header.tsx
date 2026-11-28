@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { clockTime, plural } from "../format";
+import { clockTime, nice, plural } from "../format";
 import type { RunSummary, Sample, ScenarioInfo } from "../types";
 
 export interface Choice {
@@ -27,18 +27,15 @@ interface HeaderProps {
   onStartLive: (scenario: string, size: number) => Promise<void>;
 }
 
-function sampleLabel(sample: Sample): string {
-  return `Recorded run · ${plural(sample.population_size, "citizen")} · ${sample.environment} · ${clockTime(sample.started_at)}`;
-}
-
-function runLabel(run: RunSummary): string {
-  return `${run.run_id} · ${run.status} · ${plural(run.population_size, "citizen")}`;
+function runLine(run: RunSummary): string {
+  const state = run.status === "completed" ? "" : ` · ${run.status}`;
+  return `${run.label} · ${nice(run.environment)} · ${plural(run.population_size, "citizen")} · ${clockTime(run.started_at ?? run.created_at)}${state}`;
 }
 
 export function Header(props: HeaderProps) {
   const { samples, runs, choice, run, streaming } = props;
   const sampleIds = new Set(samples.map((s) => s.run_id));
-  const liveRuns = runs.filter((r) => r.mode === "live" && !sampleIds.has(r.run_id));
+  const yours = runs.filter((r) => r.mode === "live" && !sampleIds.has(r.run_id));
   const [open, setOpen] = useState(false);
   const [scenario, setScenario] = useState<string>("");
   const [size, setSize] = useState(20);
@@ -63,7 +60,7 @@ export function Header(props: HeaderProps) {
         <span className="brand-line">A/B tests tell you which version won. FlagTown tells you why, before you have traffic.</span>
       </div>
       <div className="controls">
-        <label className="field">
+        <label className="field grow">
           <span>Run</span>
           <select
             value={choice ? `${choice.source}:${choice.runId}` : ""}
@@ -73,20 +70,20 @@ export function Header(props: HeaderProps) {
             }}
           >
             {!choice && <option value="">Choose a run</option>}
-            {samples.length > 0 && (
-              <optgroup label="Committed recordings">
-                {samples.map((s) => (
-                  <option key={s.run_id} value={`sample:${s.run_id}`}>
-                    {sampleLabel(s)}
+            {yours.length > 0 && (
+              <optgroup label="Your runs">
+                {yours.map((r) => (
+                  <option key={r.run_id} value={`run:${r.run_id}`}>
+                    {runLine(r)}
                   </option>
                 ))}
               </optgroup>
             )}
-            {liveRuns.length > 0 && (
-              <optgroup label="Live runs on this machine">
-                {liveRuns.map((r) => (
-                  <option key={r.run_id} value={`run:${r.run_id}`}>
-                    {runLabel(r)}
+            {samples.length > 0 && (
+              <optgroup label="Recordings that come with FlagTown">
+                {samples.map((s) => (
+                  <option key={s.run_id} value={`sample:${s.run_id}`}>
+                    {s.label} · {plural(s.population_size, "citizen")}
                   </option>
                 ))}
               </optgroup>
@@ -107,42 +104,42 @@ export function Header(props: HeaderProps) {
             </label>
             {streaming === "replay" ? (
               <button type="button" onClick={props.onStopReplay}>
-                Stop replay
+                Stop
               </button>
             ) : (
               <button type="button" className="primary" onClick={props.onReplay}>
-                Replay the visits
+                Watch it again
               </button>
             )}
           </>
         )}
         {running && (
           <button type="button" onClick={props.onStopRun}>
-            Stop run
+            Stop the run
           </button>
         )}
         <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
-          New live run
+          New run
         </button>
       </div>
       {open && (
         <div className="new-run">
           <p>
-            Starts a live run in <b>Development</b>: real Flagsmith assignments and events, and a real
-            LLM call per citizen.
+            Sends real AI citizens through your Flagsmith <b>Development</b> environment: Flagsmith picks each one's
+            version, they read it and decide, and their visits are recorded.
           </p>
           <label className="field">
-            <span>Scenario</span>
+            <span>What to test</span>
             <select value={chosenScenario} onChange={(event) => setScenario(event.target.value)}>
               {props.scenarios.map((s) => (
                 <option key={s.key} value={s.key}>
-                  {s.name} · {s.experiment}
+                  {s.name}: {s.experiment}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span>Citizens</span>
+            <span>How many citizens</span>
             <input
               type="number"
               min={1}

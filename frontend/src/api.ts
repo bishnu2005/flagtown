@@ -92,9 +92,9 @@ export const api = {
   samples: () => call<Sample[]>("GET", "/api/samples"),
   importSample: (runId: string) => call<RunSummary>("POST", `/api/samples/${part(runId)}/import`),
   brief: (runId: string) => call<Brief>("POST", `/api/mayor/brief/${part(runId)}`),
-  memo: (memoId: string) => call<Memo>("GET", `/api/mayor/memos/${part(memoId)}`),
-  proposals: (runId: string) =>
-    call<Proposal[]>("GET", withQuery("/api/mayor/proposals", { run_id: runId })),
+  memos: (runId: string) => call<Memo[]>("GET", withQuery("/api/mayor/memos", { run_id: runId })),
+  proposals: (filter: { run_id?: string; status?: string }) =>
+    call<Proposal[]>("GET", withQuery("/api/mayor/proposals", filter)),
   approve: (
     proposalId: string,
     body: { approver: string; confirm_environment: string | null; experiment_ended: boolean },

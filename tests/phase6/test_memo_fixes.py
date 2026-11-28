@@ -21,6 +21,8 @@ from support.mayor import RUN_ID, dev_facts, run_row, store_run
 from flagtown.mayor.analyze import build_facts, pick_quotes
 from flagtown.mayor.memo import (
     MayorPrompt,
+    plain_name,
+    plainer,
     render_memo,
     sentence_count,
     template_narrative,
@@ -74,7 +76,7 @@ def facts_for(outcomes, result=None, environment="development"):
 
 def test_small_cells_read_too_few_and_large_cells_show_rates() -> None:
     small = render_memo(dev_facts(), template_narrative(dev_facts()))
-    assert "| a_la_carte | 4 | 2 | n=4, too few | — |" in small
+    assert f"| {plain_name(A)} | 4 | 2 | n=4, too few | — |" in small  # plain names (D-036)
     assert "n=2, too few" in small  # segment cells too
     assert "Fewer than 10 citizens on a menu" in small
     facts = facts_for(big_outcomes())
@@ -82,8 +84,8 @@ def test_small_cells_read_too_few_and_large_cells_show_rates() -> None:
     block = facts["local"]["variants"][C]
     low, high = block["interval_pct"]
     assert (
-        f"| {C} | 20 | {block['conversions']} | {block['rate_pct']:g}% | {low:g}%–{high:g}% |"
-        in big
+        f"| {plain_name(C)} | 20 | {block['conversions']} | {block['rate_pct']:g}% | "
+        f"{low:g}%–{high:g}% |" in big
     )
     assert "95% credible interval (Beta(1,1) posterior)" in big
     assert "too few" in big  # the small segment cells still say so
@@ -144,7 +146,7 @@ def test_a_two_sentence_llm_verdict_is_regenerated(client) -> None:
     memo = client.post(f"/api/mayor/brief/{RUN_ID}").json()["memo"]
     assert route.call_count == 2 and memo["source"] == "llm"
     assert "ONE sentence" in memo["facts"]["memo"]["rejections"][0]["reason"]
-    assert good["verdict"] in memo["markdown"]
+    assert plainer(good["verdict"], memo["facts"]) in memo["markdown"]  # plain names (D-036)
 
 
 def test_quotes_skip_over_budget_and_contradicting_decisions_and_label_false_claims() -> None:
