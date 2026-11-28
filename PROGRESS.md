@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 11:01 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 11:11 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -27,7 +27,7 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 11:01 IST
 | MT-07 | Enable Flagsmith Managed Warehouse per environment | done | doctor shows the warehouse in Development, Production and Calibration |
 | MT-08 | Create metric `add_to_cart` (occurrence, higher is better) | done (Development) | `flagtown provision` |
 | MT-09 | Create 3 segments + `stall_menu_language` override (`hi`) | done (Development) | `flagtown provision` |
-| MT-10 | Create + launch experiment `Combo-first menu` | in progress | Development running (id 1447), Calibration running (id 1509, D-033); Production: the user runs `flagtown provision --env production` (Phase 7) |
+| MT-10 | Create + launch experiment `Combo-first menu` | done | Development (id 1447), Calibration (id 1509, D-033), Production (provisioned by the user, 28 Nov 11:06 IST) |
 | MT-11 | LLM API key (Groq or OpenRouter) → `.env` | done | Groq; model qwen/qwen3.8-27b (D-019). Failover keys `LLM_API_KEY_2`/`_3` are supported (D-017); only one key is set so far |
 | MT-12 | Install + authenticate the Flagsmith CLI | done | CLI v2.0.0, authenticated with the admin key |
 | MT-13 | Screenshots of Flagsmith panels → `docs/screenshots/` | in progress | phase1-dev-exposures.webp, phase4-dev-experiment-overview.webp, phase4-dev-experiment-results.webp |
@@ -35,6 +35,17 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 11:01 IST
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-28 11:11 IST — The official run is going; the second scenario ran live
+- Built:
+  - The UI shows the official run blind (progress only).
+  - The API reports pooled progress for runs in another process.
+  - Plain names in the CLI table (D-037).
+- Done by the user:
+  - Production provisioned (metric, Hindi override, experiment started).
+  - The official run started at 11:06 IST: Run 6, `run_20261128-0536_prod_jhbd`.
+  - QuickRecharge provisioned in Development (experiment 1540).
+- Live: Run 5 (QuickRecharge, 8 citizens) completed with 0 errors and every event flushed.
+- Next: when Run 6 completes, Gate 7, then the official result, the Mayor's report, RESULTS.md and Gate 9.
 ### 2026-11-28 11:01 IST — Plain names and a clearer Mayor (D-036)
 - Built:
   - Runs named Run 1, Run 2… in the UI, API and CLI (`flagtown runs`, `mayor brief 4`, `latest`).

@@ -131,5 +131,6 @@ def test_the_cli_table_is_variant_blind_for_tuning_runs() -> None:
     console.print(_run_table(run, blind=True))
     blind = console.export_text()
     assert "both (pooled)" in blind and "a_la_carte" not in blind and "combo_first" not in blind
+    assert "A la carte" not in blind and "Combo first" not in blind  # plain names too (D-036)
     console.print(_run_table(run, blind=False))
-    assert "combo_first" in console.export_text()
+    assert "Combo first" in console.export_text()  # shown by its plain name (D-036)

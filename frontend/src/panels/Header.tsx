@@ -113,7 +113,7 @@ export function Header(props: HeaderProps) {
             )}
           </>
         )}
-        {running && (
+        {running && run?.environment !== "production" && (
           <button type="button" onClick={props.onStopRun}>
             Stop the run
           </button>

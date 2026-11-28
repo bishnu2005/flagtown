@@ -15,6 +15,7 @@ from rich.table import Table
 from flagtown import __version__, git_sha
 from flagtown.config import FLAGSMITH_ENVS, Settings, load_settings
 from flagtown.core.errors import ConfigError, FlagTownError
+from flagtown.mayor.memo import plain_name
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 
@@ -197,14 +198,16 @@ def provision(
     )
 
 
-def _run_table(run, last: str = "", *, blind: bool = False) -> Table:
+def _run_table(run, last: str = "", *, blind: bool = False, name: str = "") -> Table:
     """The live table. `blind` (tuning runs, D-028) pools both menus: no per-variant results."""
     stats = run.stats()
     totals = stats["totals"]
     suffix = " · variant-blind" if blind else ""
-    table = Table(title=f"{run.run_id} · {run.environment} · {run.mode} · {run.status}{suffix}")
-    table.add_column("Menu")
-    for column in ("Exposures", "Conversions", "Rate", "Avg ₹", "Errors"):
+    table = Table(
+        title=f"{name or run.run_id} · {run.environment} · {run.mode} · {run.status}{suffix}"
+    )
+    table.add_column("Version")
+    for column in ("Visitors", "Bought", "Rate", "Avg ₹", "Errors"):
         table.add_column(column, justify="right")
     blocks = stats["variants"].items()
     if blind:
@@ -229,7 +232,7 @@ def _run_table(run, last: str = "", *, blind: bool = False) -> Table:
             f"{block['avg_cart_value_inr']:.0f}" if block["avg_cart_value_inr"] is not None else "—"
         )
         table.add_row(
-            name,
+            name if blind else plain_name(name),
             str(block["exposures"]),
             str(block["conversions"]),
             rate,
@@ -323,13 +326,14 @@ def run(
                 env, size, mode, spawn_interval_ms=spawn_interval_ms, scenario=scenario
             )
             queue, _ = current.channel.subscribe()
-            table = partial(_run_table, blind=is_blind)
+            table = partial(_run_table, blind=is_blind, name=_run_name(current.run_id, settings))
             with Live(table(current), console=console, refresh_per_second=4) as live:
                 last = ""
                 while (event := await queue.get()) is not None:
                     if event["type"] == "citizen.decided":
                         d = event["data"]
-                        last = f"{event['citizen_id']}: {d['decision']} — {d['final_thought']}"
+                        did = "bought" if d["decision"] == "add_to_cart" else "left"
+                        last = f"{event['citizen_id']} {did}: {d['final_thought']}"
                     live.update(table(current, last))
             await manager.wait(current.run_id)
             _print_realism(

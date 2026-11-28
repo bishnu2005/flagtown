@@ -513,3 +513,24 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
   - `tests/phase9/test_plain_names.py` covers names, the resolver, the memo's plain prose with no emoji, replacing and reusing, and tidy.
   - Three expected strings in Phase 6 tests changed to the plain format (`| A la carte | …`, the narrative's plain verdict, "`budget_pick` answers over budget"). What they check is unchanged.
 - **Still the user's step:** `flagtown provision` for the second scenario pack (and for Production) was refused by the session's safety check, so it's listed for the user to run.
+
+## D-037 The second scenario runs live, and the official run stays blind in the UI — 2026-11-28 11:11 IST
+- **Generic, proven live:**
+  - The user ran `flagtown provision --env development --scenario data_recharge`: flag `recharge_page_layout` with the `recommended_first` variation, metric `recharge`, and experiment "Recommended-first recharge" (id 1540, started).
+  - Run 5 then sent 8 live citizens through it:
+    - all 8 decided, 0 errors, 0 excluded;
+    - Flagsmith split them 4/4;
+    - both purchases went to Flagsmith as `recharge` events, and every event was flushed;
+    - citizens read the recharge page and chose data packs;
+    - the Mayor's report and suggestions (`flagtown mayor brief 5`) worked unchanged.
+
+    The pack needed no code of its own.
+- **Blind while it runs:** the user started the official run (Run 6, `run_20261128-0536_prod_jhbd`) from the CLI at 11:06 IST.
+  - Pre-registration says nobody watches the race (D-031). So while a Production run is going, the UI shows only progress ("35 of 400 citizens have visited") and checks back every 15 s. It shows no results, no decision feed and no variant flags, and it has no Stop button.
+  - Results appear once the run is finished.
+  - For a run going in another process, the API reports pooled totals from the saved outcomes, never per version (tested).
+- **Smaller:**
+  - The CLI's live table uses plain version names. Its blind pooled row is unchanged, and the Phase 4 test checks both spellings.
+  - The memo doesn't repeat a metric key that is already a plain word.
+  - Emojis in the frozen scenario text (the menu description's star) are hidden by the UI, not edited, since the pack is frozen.
+- **No more LLM calls from this session** while the official run uses the day's budget.

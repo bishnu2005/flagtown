@@ -92,3 +92,7 @@ const PICTOGRAPHS = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{FE0F}]/gu;
 export function withoutEmoji(text: string): string {
   return text.replace(PICTOGRAPHS, "").replace(/\s{2,}/g, " ").trim();
 }
+
+export function isBlind(run: { environment: string; status: string }): boolean {
+  return run.environment === "production" && run.status === "running";
+}

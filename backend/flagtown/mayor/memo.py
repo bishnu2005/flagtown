@@ -448,9 +448,13 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
         f"- Environment **{run['environment']}** · mode {run['mode']} · "
         f"{run['population_size']} citizens · status {run['status']}",
         f"- Flag `{experiment['flag']}`: {plain_name(control)} (control) vs "
-        f"{plain_name(treatment)} · measured by {plain_words(experiment['metric_event'])} "
-        f"(`{experiment['metric_event']}`, occurrence, higher is better) · split "
-        f"{experiment['split']}",
+        f"{plain_name(treatment)} · measured by {plain_words(experiment['metric_event'])} ("
+        + (
+            f"`{experiment['metric_event']}`, "
+            if plain_words(experiment["metric_event"]) != experiment["metric_event"]
+            else ""
+        )
+        + f"occurrence, higher is better) · split {experiment['split']}",
         f"- Citizens: model `{run['model']}`, prompt `{run['prompt_version']}` "
         f"({method['hash']} `{run['prompt_sha12']}…`), personas {method['hash']} `{run['persona_sha12']}…`",
         f"- Ran {run['started_at']} → {run['ended_at']} (UTC)",

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { allCitizens, allDecisions, api, messageOf } from "./api";
-import { nice, plural } from "./format";
+import { isBlind, nice, plural } from "./format";
 import { PixelIcon } from "./PixelIcon";
 import { ExperimentCard } from "./panels/ExperimentCard";
 import { Feed } from "./panels/Feed";
@@ -10,10 +10,13 @@ import { MayorPanel } from "./panels/MayorPanel";
 import { ResultsCard } from "./panels/ResultsCard";
 import { openStream, type Stream } from "./socket";
 import { emptyView, reduce } from "./state";
+import { Progress } from "./Progress";
 import { variantColor } from "./town/palette";
 import { Scene } from "./town/scene";
 import { Town } from "./town/Town";
 import type { Citizen, Config, Health, RunSummary, Sample, ScenarioInfo } from "./types";
+
+const BLIND_POLL_MS = 15000;
 
 function liveBlockReason(health: Health | null): string | null {
   if (!health) return "Checking the server…";
@@ -151,6 +154,7 @@ export function App() {
         dispatch({ type: "select", runId: summary.run_id, status: summary.status });
         setRun(summary);
         setConfig(found);
+        if (isBlind(summary)) return;
         if (summary.status === "running") watch(summary.run_id, false, 1);
         else await loadFinished(summary.run_id);
       } catch (error) {
@@ -162,6 +166,28 @@ export function App() {
       closeStream();
     };
   }, [choice, closeStream, loadFinished, report, watch]);
+
+  useEffect(() => {
+    if (!run || !isBlind(run)) return;
+    const runId = run.run_id;
+    const timer = window.setInterval(() => {
+      api
+        .run(runId)
+        .then(async (latest) => {
+          if (isBlind(latest)) {
+            setRun(latest);
+            return;
+          }
+          setRun(latest);
+          dispatch({ type: "status", status: latest.status });
+          await loadFinished(runId);
+          await refreshLists();
+          setJustFinished(runId);
+        })
+        .catch(report);
+    }, BLIND_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [run, loadFinished, refreshLists, report]);
 
   const startLive = async (scenarioKey: string, size: number) => {
     try {
@@ -266,6 +292,21 @@ export function App() {
         </main>
       ) : tab === "mayor" ? (
         <MayorPanel run={run} />
+      ) : isBlind(run) ? (
+        <main className="town-layout">
+          <section className="card blind">
+            <h2>{run.label}: the official run is going</h2>
+            <Progress done={run.counts.citizens ?? 0} total={run.population_size} />
+            <p>
+              To keep the experiment fair, FlagTown doesn't show which version is ahead until every citizen has
+              visited. That rule was written down before the run started, so nobody can stop early on a lucky lead.
+            </p>
+            <p className="muted small">This page checks again every 15 seconds and shows the results when the run is done.</p>
+          </section>
+          <aside className="side">
+            <ExperimentCard config={config} run={run} />
+          </aside>
+        </main>
       ) : (
         <main className="town-layout">
           <section className="stage">

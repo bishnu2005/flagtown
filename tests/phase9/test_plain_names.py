@@ -184,3 +184,27 @@ def test_a_proposal_turned_down_for_a_run_is_not_proposed_again(client) -> None:
     assert again["proposals"] == []
     for proposal in first["proposals"]:
         assert f"Not proposed again: {proposal['title']} (turned down" in again["memo"]["markdown"]
+
+
+def test_a_run_going_in_another_process_reports_pooled_progress_only(client) -> None:
+    """The official run runs in the CLI; the API shows how far it got, never per version (D-031)."""
+    from support.mayor import dev_outcomes, store_run
+
+    run_id = store_run(
+        client.app.state.repo,
+        run_id="run_20261128-0600_prod_blnd",
+        environment="production",
+        status="running",
+    )
+    body = check(client, "GET", "/api/runs/{run_id}", client.get(f"/api/runs/{run_id}"))
+    assert body["status"] == "running"
+    assert body["counts"]["citizens"] == len(dev_outcomes())
+    assert set(body["counts"]) == {
+        "citizens",
+        "assigned",
+        "decided",
+        "conversions",
+        "errors",
+        "excluded",
+        "untracked_conversions",
+    }, "totals only: nothing per version"

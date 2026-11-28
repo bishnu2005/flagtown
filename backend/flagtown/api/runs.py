@@ -57,7 +57,7 @@ def _from_run(run: Run, label: str) -> RunSummary:
     return RunSummary(**run.info(), label=label, counts=run.stats()["totals"])
 
 
-def _from_row(row: RunRow, label: str) -> RunSummary:
+def _from_row(row: RunRow, label: str, counts: dict[str, Any] | None = None) -> RunSummary:
     return RunSummary(
         run_id=row.run_id,
         label=label,
@@ -71,7 +71,7 @@ def _from_row(row: RunRow, label: str) -> RunSummary:
         created_at=row.created_at,
         started_at=row.started_at,
         ended_at=row.ended_at,
-        counts=json.loads(row.totals_json or "{}"),
+        counts=counts if counts is not None else json.loads(row.totals_json or "{}"),
     )
 
 
@@ -87,7 +87,12 @@ def summary(manager: RunManager, run_id: str, names: dict[str, str] | None = Non
     row = manager.repo.get_run(run_id)
     if row is None:
         raise RunNotFound(f"No run {run_id}.")
-    return _from_row(row, names.get(run_id, run_id))
+    counts = None
+    if row.status == "running" and not json.loads(row.totals_json or "{}"):
+        # Running in another process (the CLI): pooled progress from the saved outcomes. Totals
+        # only, never per variant, so a blind run stays blind (D-031).
+        counts = compute_stats(manager.repo.outcomes(run_id))["totals"]
+    return _from_row(row, names.get(run_id, run_id), counts)
 
 
 @router.post("", status_code=201, response_model=StartRunResponse, summary="Start a run")

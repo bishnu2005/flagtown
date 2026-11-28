@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SMALL_SAMPLE, conversionCell, humanize, nice, percent, place, plural, runRef, rupees, span, statusWords, withoutEmoji, words } from "./format";
+import { SMALL_SAMPLE, conversionCell, humanize, isBlind, nice, percent, place, plural, runRef, rupees, span, statusWords, withoutEmoji, words } from "./format";
 
 describe("percent", () => {
   it("shows whole percents without decimals and others with one", () => {
@@ -77,5 +77,13 @@ describe("plain names", () => {
   it("drops pictographs from text the town draws", () => {
     expect(withoutEmoji("\u{1FA94} Diwali special \u2014 free upgrade")).toBe("Diwali special \u2014 free upgrade");
     expect(withoutEmoji("Today's pick \u2B50")).toBe("Today's pick");
+  });
+});
+
+describe("the official run stays blind while it runs", () => {
+  it("hides results only for a Production run that is still going", () => {
+    expect(isBlind({ environment: "production", status: "running" })).toBe(true);
+    expect(isBlind({ environment: "production", status: "completed" })).toBe(false);
+    expect(isBlind({ environment: "development", status: "running" })).toBe(false);
   });
 });

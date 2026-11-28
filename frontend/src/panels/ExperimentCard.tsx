@@ -1,4 +1,4 @@
-import { clockTime, nice, plural, span } from "../format";
+import { clockTime, nice, plural, span, withoutEmoji } from "../format";
 import { variantColor } from "../town/palette";
 import type { Config, RunSummary } from "../types";
 
@@ -22,7 +22,7 @@ export function ExperimentCard({ config, run }: ExperimentCardProps) {
             <div>
               <b>{nice(variant.value)}</b>{" "}
               <span className="muted">{variant.role === "control" ? "the current version" : "the new version"}</span>
-              <div className="muted">{variant.description}</div>
+              <div className="muted">{withoutEmoji(variant.description)}</div>
             </div>
           </li>
         ))}
