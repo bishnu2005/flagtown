@@ -300,13 +300,9 @@ def run(
 ) -> None:
     """Run a simulation here, with a live table. The recording goes to runs/<run_id>/."""
     import asyncio
-    from functools import partial
-
-    from rich.live import Live
 
     from flagtown.flags.gateway import GatewayRegistry
     from flagtown.logging import configure_logging
-    from flagtown.sim.realism import bundle_word, realism_report
     from flagtown.sim.runner import RunManager
     from flagtown.store.db import make_engine
     from flagtown.store.repo import Repo
@@ -325,28 +321,7 @@ def run(
             current = await manager.start(
                 env, size, mode, spawn_interval_ms=spawn_interval_ms, scenario=scenario
             )
-            queue, _ = current.channel.subscribe()
-            table = partial(_run_table, blind=is_blind, name=_run_name(current.run_id, settings))
-            with Live(table(current), console=console, refresh_per_second=4) as live:
-                last = ""
-                while (event := await queue.get()) is not None:
-                    if event["type"] == "citizen.decided":
-                        d = event["data"]
-                        did = "bought" if d["decision"] == "add_to_cart" else "left"
-                        last = f"{event['citizen_id']} {did}: {d['final_thought']}"
-                    live.update(table(current, last))
-            await manager.wait(current.run_id)
-            _print_realism(
-                realism_report(
-                    current.outcomes, manager.people, bundle_word=bundle_word(current.scenario)
-                )
-            )
-            name = _run_name(current.run_id, settings)
-            console.print(
-                f"\n{name} ({current.run_id}) · status {current.status} · recording "
-                f"runs/{current.run_id}/events.jsonl\nNext: uv run flagtown mayor brief "
-                f"{name.split()[-1]}"
-            )
+            await _watch_run(manager, current, settings, blind=is_blind)
         finally:
             await manager.shutdown()  # lets in-flight citizens finish, closes the LLM client
             await registry.close_all()
@@ -355,6 +330,100 @@ def run(
         asyncio.run(main())
     except (FlagTownError, ConfigError) as exc:
         console.print(f"[bold red]Stopped:[/] {exc}")
+        raise typer.Exit(1) from None
+
+
+async def _watch_run(manager, current, settings: Settings, *, blind: bool) -> None:
+    """The live table until the run ends, then the realism report and what to do next."""
+    from functools import partial
+
+    from rich.live import Live
+
+    from flagtown.sim.realism import bundle_word, realism_report
+
+    queue, _ = current.channel.subscribe()
+    table = partial(_run_table, blind=blind, name=_run_name(current.run_id, settings))
+    with Live(table(current), console=console, refresh_per_second=4) as live:
+        last = ""
+        while (event := await queue.get()) is not None:
+            if event["type"] == "citizen.decided":
+                d = event["data"]
+                did = "bought" if d["decision"] == "add_to_cart" else "left"
+                last = f"{event['citizen_id']} {did}: {d['final_thought']}"
+            live.update(table(current, last))
+    await manager.wait(current.run_id)
+    _print_realism(
+        realism_report(current.outcomes, manager.people, bundle_word=bundle_word(current.scenario))
+    )
+    name = _run_name(current.run_id, settings)
+    ref = name.split()[-1]
+    nxt = (
+        f"uv run flagtown resume {ref}   (it retries the citizens the pause cut off)"
+        if current.status == "paused"
+        else f"uv run flagtown mayor brief {ref}"
+    )
+    console.print(
+        f"\n{name} ({current.run_id}) · status {current.status} · recording "
+        f"runs/{current.run_id}/events.jsonl\nNext: {nxt}"
+    )
+
+
+@app.command("resume")
+def resume_cmd(
+    run_id: Annotated[str, typer.Argument(help='A paused run: "6", "run 6" or its id.')],
+    blind: Annotated[
+        bool | None,
+        typer.Option(
+            "--blind/--no-blind",
+            help="Pool both menus in the output (default: on for Production and live "
+            "Development runs).",
+        ),
+    ] = None,
+) -> None:
+    """Continue a paused run under the same id, model and prompt (D-017, D-038).
+
+    It retries only the citizens a pause cut off (token budget or provider limits), and refuses
+    if the model, the prompt or its wording changed since the run started (A6).
+    """
+    import asyncio
+
+    from flagtown.flags.gateway import GatewayRegistry
+    from flagtown.logging import configure_logging
+    from flagtown.sim.runner import RunManager
+    from flagtown.store.db import make_engine
+    from flagtown.store.repo import Repo
+
+    run_id = _run_id(run_id)
+    settings = _load_or_exit()
+    configure_logging(settings, level="WARNING")
+    repo = Repo(make_engine(settings.database_url))
+    row = repo.get_run(run_id)
+    if row is None:
+        console.print(f"[red]No run {run_id}.[/]")
+        raise typer.Exit(1)
+    is_blind = (
+        (
+            row.environment == "production"
+            or (row.mode == "live" and row.environment == "development")
+        )
+        if blind is None
+        else blind
+    )
+
+    async def main() -> None:
+        registry = GatewayRegistry(settings)
+        manager = RunManager(settings, repo=repo, gateways=registry)
+        try:
+            current = await manager.resume(run_id)
+            await _watch_run(manager, current, settings, blind=is_blind)
+        finally:
+            await manager.shutdown()
+            await registry.close_all()
+
+    try:
+        asyncio.run(main())
+    except (FlagTownError, ConfigError) as exc:
+        console.print(f"[bold red]Not resumed:[/] {exc}")
         raise typer.Exit(1) from None
 
 

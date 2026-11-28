@@ -534,3 +534,17 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
   - The memo doesn't repeat a metric key that is already a plain word.
   - Emojis in the frozen scenario text (the menu description's star) are hidden by the UI, not edited, since the pack is frozen.
 - **No more LLM calls from this session** while the official run uses the day's budget.
+
+## D-038 Budget is reserved only when a call starts, and `flagtown resume` exists — 2026-11-28 11:18 IST
+- **Context:** in the official run (Run 6), 3 of the first 35 citizens failed with "Today's LLM token budget is used up (50,080 of 400,000 tokens spent)".
+  - Every citizen reserved its token estimate *before* waiting for one of the LLM slots. With 400 citizens spawned in about 2 minutes and 6 slots, the queue's reservations briefly filled the day's budget while most of it was unspent.
+  - The engine treated it correctly: a budget stop is not the citizen's failure. The 3 were recorded as errors (never decisions) and flagged for retry.
+  - But it means Run 6 will end `paused`, and Gate 7 requires `completed`. The code had `RunManager.resume()`, but no CLI command or API route to call it.
+- **Decision:**
+  - A call now reserves its estimate only once it holds an LLM slot. Calls still queued hold no budget.
+  - New `flagtown resume <run>`: it continues a paused run under the same id, retrying only the cut-off citizens. It refuses if the model, the prompt or its rendered wording changed (A6, D-024).
+  - After a pause, `flagtown run` prints the resume command as the next step.
+- **Integrity:** neither change touches what a citizen sees or how it decides (prompt, model, personas and pages are frozen and unchanged). The run in progress keeps the code it started with. A retried citizen replaces its error row, so nobody is counted twice. The pre-registration already allows a pause and resume under the same id (EXPERIMENT.md, D-017).
+- **Tests:**
+  - `test_calls_waiting_in_the_queue_hold_no_budget` reproduces the failure: without the fix, 17 of 20 queued calls are refused; with it, none are.
+  - `tests/phase9/test_resume_cli.py` pauses a run with 2 citizens cut off, resumes it by name, and checks that only those 2 were redone and the run is `completed`.

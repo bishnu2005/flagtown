@@ -346,10 +346,13 @@ class LLMClient:
         max_tokens = max_tokens or self.settings.llm_max_tokens
         temperature = self.settings.llm_temperature if temperature is None else temperature
         estimate = self._estimate(messages, max_tokens)
-        reserved = self.budget.reserve(estimate)
+        reserved = 0
         settled = False
         try:
             async with self._semaphore:
+                # Reserve only once this call has its turn (D-038): calls still queued behind
+                # the concurrency limit hold no budget, so a long queue can't "use up" the day.
+                reserved = self.budget.reserve(estimate)
                 for target in self._targets(allow_fallback):
                     try:
                         reply = await self._call(

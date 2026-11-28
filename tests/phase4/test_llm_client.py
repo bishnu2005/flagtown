@@ -229,3 +229,31 @@ def test_no_budget_means_unlimited() -> None:
     budget = TokenBudget(daily_limit=None, used_today=lambda: 10**9)
     budget.check(10**6)
     assert budget.remaining() is None
+
+
+@respx.mock
+def test_calls_waiting_in_the_queue_hold_no_budget(settings_factory) -> None:
+    """D-038, seen in the official run: 400 citizens queued behind a few LLM slots each reserved
+    their estimate up front, so the queue alone "used up" the day's budget and 3 citizens were
+    refused while most of it was unspent. Only calls that have their turn reserve now."""
+    settings = settings_factory(LLM_CONCURRENCY="2")
+
+    async def answer_after_a_moment(request):  # a real provider takes time, so calls queue up
+        await asyncio.sleep(0.01)
+        return completion({"ok": True}, total=10)
+
+    respx.post(f"{LLM_URL}/chat/completions").mock(side_effect=answer_after_a_moment)
+    probe, _ = client_for(settings)
+    estimate = probe._estimate(MESSAGES, settings.llm_max_tokens)
+    budget = TokenBudget(daily_limit=3 * estimate, used_today=lambda: 0)
+    client, _ = client_for(settings, budget=budget)
+
+    async def crowd():
+        return await asyncio.gather(
+            *(client.chat_json(MESSAGES) for _ in range(20)), return_exceptions=True
+        )
+
+    results = asyncio.run(crowd())
+    refused = [r for r in results if isinstance(r, BudgetExhausted)]
+    assert refused == [], f"{len(refused)} of 20 calls refused while queued"
+    assert budget.spent == 20 * 10 and budget.reserved == 0
