@@ -47,7 +47,7 @@ transient identities, and records no exposures.
 |---|---|---|
 | Development | id 1447 | pipeline tests, tuning runs (variant-blind), the live UI demo |
 | Calibration | id 1509 | real humans on `/stall` only (D-033) |
-| Production | created by the command above | the official pre-registered 400-citizen run (D-031) |
+| Production | id 1541 (metric 1610), provisioned by the user 28 Nov 2026 | the official pre-registered 400-citizen run (D-031) |
 | Development (QuickRecharge) | id 1540, `recharge_page_layout` | the second scenario pack's live runs (D-037) |
 
 ### What `provision` ran in Development (2026-11-27)

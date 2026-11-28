@@ -27,7 +27,7 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 11:11 IST
 | MT-07 | Enable Flagsmith Managed Warehouse per environment | done | doctor shows the warehouse in Development, Production and Calibration |
 | MT-08 | Create metric `add_to_cart` (occurrence, higher is better) | done (Development) | `flagtown provision` |
 | MT-09 | Create 3 segments + `stall_menu_language` override (`hi`) | done (Development) | `flagtown provision` |
-| MT-10 | Create + launch experiment `Combo-first menu` | done | Development (id 1447), Calibration (id 1509, D-033), Production (provisioned by the user, 28 Nov 11:06 IST) |
+| MT-10 | Create + launch experiment `Combo-first menu` | done | Development (id 1447), Calibration (id 1509, D-033), Production (id 1541, metric 1610, provisioned by the user on 28 Nov; Run 6 confirms Hindi readers get the Hindi menu: 119/119) |
 | MT-11 | LLM API key (Groq or OpenRouter) → `.env` | done | Groq; model qwen/qwen3.8-27b (D-019). Failover keys `LLM_API_KEY_2`/`_3` are supported (D-017); only one key is set so far |
 | MT-12 | Install + authenticate the Flagsmith CLI | done | CLI v2.0.0, authenticated with the admin key |
 | MT-13 | Screenshots of Flagsmith panels → `docs/screenshots/` | in progress | phase1-dev-exposures.webp, phase4-dev-experiment-overview.webp, phase4-dev-experiment-results.webp |
