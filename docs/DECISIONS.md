@@ -585,3 +585,12 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
   - Suggestions describe follow-up ideas in words, never by key. The exact commands are no longer shown in the UI. A preview says what would happen and that nothing changed.
   - Results are a scoreboard: one big number per version ("Too few" under 10 visitors), "x of n bought" and the average spend.
 - **Tests:** `clean()` cases; the memo as shown has no `_`, `-` or emoji (on a real memo); a Hindi page comes back in English with English item names.
+
+## D-042 Run 9 set aside; experiment 1541 ended (serving control) — 2026-11-28 18:20 IST
+- **Run 9** (`run_20261128-1145_prod_tgow`, Gemini) was started before experiment 1541 had been ended, so `provision` found 1541 still open and did nothing, and Run 9's citizens entered the old experiment alongside Run 6's.
+  - Mid-run, the Mac also lost DNS for Flagsmith, causing 124 errors.
+  - At the user's request ("you close it") I stopped its process. A graceful interrupt was ignored, so it was terminated. It is marked `stopped` and set aside like Run 6; its results are never used. Gate 7 would refuse it anyway: its recorded experiment is "Combo-first menu", not "#2".
+- **Experiment 1541 ended** (the user asked me to close it), via `POST …/experiments/1541/complete/` with `rollout_decision: control`.
+  - The endpoint was found with OPTIONS requests. The values (`control`, `variant`, `disable`) were verified in Flagsmith's source (`api/experimentation/models.py`, `RolloutDecision`).
+  - `control` serves A la carte, which was already the flag's Production default, so no winner is declared and nothing changes for the flag. Status: completed, ended at 12:50:14 UTC.
+- **Next (the user's commands):** `flagtown provision --env production --confirm-environment production`. The dry run shows it creating and starting "Combo-first menu #2". Then the official run (Run 10).
