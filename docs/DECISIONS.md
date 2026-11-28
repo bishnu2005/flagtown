@@ -548,3 +548,11 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
 - **Tests:**
   - `test_calls_waiting_in_the_queue_hold_no_budget` reproduces the failure: without the fix, 17 of 20 queued calls are refused; with it, none are.
   - `tests/phase9/test_resume_cli.py` pauses a run with 2 citizens cut off, resumes it by name, and checks that only those 2 were redone and the run is `completed`.
+
+## D-039 Today's token cap raised to 450k to finish the official run — 2026-11-28 11:39 IST
+- **Context:** Run 6 (the official run) ended `paused` at 11:29 IST.
+  - 155 citizens had decided. 235 were refused by the budget-reservation bug fixed in D-038 (the run had started on the old code), and 10 were never started.
+  - Resuming those 245 needs about 223k tokens at the run's measured ~910 per citizen. Only 225,780 of the 400k cap were left, so the resume would likely have paused again near the end.
+- **Decision (approved by the user in chat: "Yes, raise it to 450k"):** `LLM_DAILY_TOKEN_BUDGET=450000` in the local, git-ignored `.env`, leaving about 276k for the resume (about 53k headroom). `.env.example` keeps the 400k default.
+- **Why it's safe:** the cap is FlagTown's own guard, not the provider's limit. Groq's limits are per minute and 1,000 requests per day; about a quarter of the requests are used. Nothing frozen in the pre-registration changes (prompt, model, temperature, max tokens, personas, pages). The resume continues the same run id, and `resume` refuses if any of those differ.
+- **Next:** the user runs `uv run flagtown resume 6`. The run must end `completed` with every citizen processed before Gate 7.

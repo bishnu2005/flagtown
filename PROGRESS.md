@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 11:11 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 11:39 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -35,6 +35,10 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 11:11 IST
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-28 11:39 IST — Official run paused; resuming
+- Run 6 paused: 155 decided, 235 refused by the budget-reservation bug (fixed in D-038 after the run started), 10 not started.
+- The token cap was raised to 450k for today, with the user's approval (D-039).
+- Next: `uv run flagtown resume 6` to finish all 400, then Gate 7.
 ### 2026-11-28 11:11 IST — The official run is going; the second scenario ran live
 - Built:
   - The UI shows the official run blind (progress only).
