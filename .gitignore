@@ -13,6 +13,10 @@ __pycache__/
 build/
 dist/
 
+# Frontend tooling (frontend/): dependencies and the npm cache stay in the project
+node_modules/
+.npm-cache/
+
 # Runtime data (B18): the SQLite DB and run recordings stay local.
 runs/
 data/*.db
@@ -27,3 +31,6 @@ data/*.db-*
 .DS_Store
 .idea/
 .vscode/
+
+# Local Claude Code session files (preview launch config)
+.claude/

@@ -50,6 +50,12 @@ class ProposalOut(BaseModel):
     decided_at: str | None
     executed_at: str | None
     result: dict[str, Any] | None
+    confirm_with: str = Field(
+        description="What the approver types as confirm_environment to approve it (B15.4)"
+    )
+    needs_experiment_ended: bool = Field(
+        description="Approval needs experiment_ended: true (the experiment was ended, MT-14)"
+    )
 
 
 class BriefResponse(BaseModel):

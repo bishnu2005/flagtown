@@ -10,7 +10,7 @@ ARGS ?=
 SIZE ?= 20
 MODE ?= mock
 
-.PHONY: help setup dev test lint fmt gate doctor run-dev api-docs
+.PHONY: help setup dev test lint fmt gate doctor run-dev api-docs ui-setup ui ui-dev ui-check
 
 help: ## List the make targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-8s %s\n", $$1, $$2}'
@@ -47,3 +47,15 @@ run-dev: ## Run a simulation in Development: make run-dev [SIZE=20] [MODE=mock|l
 
 api-docs: ## Regenerate docs/API.md from the OpenAPI schema (Gate 5 checks it's current)
 	uv run python scripts/gen_api_docs.py
+
+ui-setup: ## Install the town UI's pinned dependencies (npm cache kept in frontend/.npm-cache)
+	cd frontend && npm ci --cache ./.npm-cache --no-audit --no-fund
+
+ui: ## Build the town UI; the API then serves it at http://127.0.0.1:8000/town/
+	cd frontend && npm run build
+
+ui-dev: ## Run the UI with hot reload on 127.0.0.1:5173 (needs `make dev` running)
+	cd frontend && npm run dev
+
+ui-check: ## Type-check and test the town UI
+	cd frontend && npm run check

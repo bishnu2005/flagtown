@@ -45,6 +45,7 @@ from flagtown.store.repo import Repo
 log = structlog.get_logger("flagtown.mayor")
 
 MANUAL_BASELINE_MIN = 45  # D-027: an estimate of doing the same memo by hand, not a measurement
+MANUAL_BASELINE_DECISION = "D-027"  # where that estimate is explained; the memo cites it
 FINISHED = ("completed", "stopped")
 
 
@@ -77,7 +78,15 @@ def proposal_json(row: ProposalRow) -> dict[str, Any]:
         "decided_at": row.decided_at,
         "executed_at": row.executed_at,
         "result": json.loads(row.result) if row.result else None,
+        "confirm_with": confirmation_text(row.kind, row.environment),
+        "needs_experiment_ended": row.kind == "set_winner_value",
     }
+
+
+def confirmation_text(kind: str, environment: str) -> str:
+    """What an approver types to confirm (B15.4): "production" for anything that reaches
+    Production, otherwise the proposal's own environment."""
+    return "production" if needs_production_confirmation(kind, environment) else environment
 
 
 class MayorService:
@@ -190,6 +199,7 @@ class MayorService:
         facts["mayor"] = {
             "duration_s": None,
             "manual_baseline_min": MANUAL_BASELINE_MIN,
+            "manual_baseline_decision": MANUAL_BASELINE_DECISION,
             "prompt_version": self.writer.prompt.version,
             "prompt_sha12": self.writer.prompt.sha256[:12],
             "proposals_skipped_without_admin_api": skipped,

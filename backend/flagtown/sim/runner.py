@@ -115,6 +115,7 @@ class Run:
     def info(self) -> dict[str, Any]:
         return {
             "run_id": self.run_id,
+            "scenario": self.scenario.key,
             "environment": self.environment,
             "mode": self.mode,
             "status": self.status,

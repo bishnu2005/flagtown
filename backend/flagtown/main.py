@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from flagtown import __version__, git_sha
-from flagtown.api import citizens, health, mayor, runs, stall, world, ws
+from flagtown.api import citizens, health, mayor, runs, samples, stall, world, ws
 from flagtown.config import Settings, get_settings
 from flagtown.core.errors import install_error_handlers
 from flagtown.core.events import EventBus
@@ -24,10 +26,14 @@ from flagtown.store.db import make_engine
 from flagtown.store.repo import Repo
 
 log = structlog.get_logger("flagtown.main")
+FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 
 def create_app(
-    settings: Settings | None = None, *, gateway_factory: GatewayFactory | None = None
+    settings: Settings | None = None,
+    *,
+    gateway_factory: GatewayFactory | None = None,
+    frontend_dir: Path | None = FRONTEND_DIST,
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings)
@@ -78,5 +84,9 @@ def create_app(
     app.include_router(stall.router)
     app.include_router(stall.page_router)
     app.include_router(mayor.router)
+    app.include_router(samples.router)
     app.include_router(ws.router)
+    if frontend_dir is not None and (frontend_dir / "index.html").is_file():
+        # The built town UI (frontend/), served from the API's own origin at /town/.
+        app.mount("/town", StaticFiles(directory=frontend_dir, html=True), name="town")
     return app

@@ -36,6 +36,7 @@ class StartRunResponse(BaseModel):
 
 class RunSummary(BaseModel):
     run_id: str
+    scenario: str
     environment: str
     mode: str
     status: str
@@ -55,6 +56,7 @@ def _from_run(run: Run) -> RunSummary:
 def _from_row(row: RunRow) -> RunSummary:
     return RunSummary(
         run_id=row.run_id,
+        scenario=row.scenario,
         environment=row.environment,
         mode=row.mode,
         status=row.status,

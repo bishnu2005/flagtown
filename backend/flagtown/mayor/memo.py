@@ -578,7 +578,8 @@ def render_memo(facts: dict[str, Any], narrative: Narrative) -> str:
             "---",
             f"*Memo `{facts.get('memo_id')}`. The Mayor took {_fmt(mayor.get('duration_s'))} s "
             f"(facts, narrative and proposals). The documented manual baseline for the same memo "
-            f"is about {mayor.get('manual_baseline_min')} min (an estimate, D-027). Every number "
+            f"is about {mayor.get('manual_baseline_min')} min (an estimate, "
+            f"{mayor.get('manual_baseline_decision')}). Every number "
             "above comes from the facts and is checked.*",
         ]
     return "\n".join(lines).rstrip("\n") + "\n"

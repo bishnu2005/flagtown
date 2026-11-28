@@ -45,6 +45,8 @@ Error codes include `validation_error` (422), `bad_request` (400), `not_found` /
 | `POST /api/mayor/proposals/{proposal_id}/reject` | Reject | — | `RejectRequest` | 200 `ProposalOut` |
 | `POST /api/mayor/proposals/{proposal_id}/execute` | Run an approved proposal (dry_run: show the exact commands, change nothing) | — | `ExecuteRequest` | 200 `ExecutionOut` |
 | `GET /api/audit` | Audit log, newest first | `limit`: integer, default 100, ≥1, ≤500 | — | 200 `list[AuditOut]` |
+| `GET /api/samples` | Committed real recordings to replay | — | — | 200 `list[SampleOut]` |
+| `POST /api/samples/{run_id}/import` | Load a committed recording into the database (decision details, the Mayor) | — | — | 200 `RunSummary` |
 
 ## WebSocket: `WS /ws/runs/{run_id}?replay=false&speed=1`
 
@@ -462,6 +464,8 @@ The official result: typed in from the dashboard, or fetched from Flagsmith's AP
 | `decided_at` | string or null | yes |  |
 | `executed_at` | string or null | yes |  |
 | `result` | object or null | yes |  |
+| `confirm_with` | string | yes | What the approver types as confirm_environment to approve it (B15.4) |
+| `needs_experiment_ended` | boolean | yes | Approval needs experiment_ended: true (the experiment was ended, MT-14) |
 
 ### `Quality`
 
@@ -505,6 +509,7 @@ The official result: typed in from the dashboard, or fetched from Flagsmith's AP
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `run_id` | string | yes |  |
+| `scenario` | string | yes |  |
 | `environment` | string | yes |  |
 | `mode` | string | yes |  |
 | `status` | string | yes |  |
@@ -515,6 +520,24 @@ The official result: typed in from the dashboard, or fetched from Flagsmith's AP
 | `started_at` | string or null | yes |  |
 | `ended_at` | string or null | yes |  |
 | `counts` | object | yes |  |
+
+### `SampleOut`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `run_id` | string | yes |  |
+| `folder` | string | yes |  |
+| `scenario` | string | yes |  |
+| `environment` | string | yes |  |
+| `mode` | string | yes |  |
+| `status` | string | yes |  |
+| `population_size` | integer | yes |  |
+| `model` | string or null | yes |  |
+| `prompt_version` | string or null | yes |  |
+| `started_at` | string or null | yes |  |
+| `ended_at` | string or null | yes |  |
+| `totals` | map[string → integer] | yes |  |
+| `events` | integer | yes |  |
 
 ### `ScenarioInfo`
 

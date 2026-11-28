@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:39 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 10:15 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -11,9 +11,9 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:39 IST
 | 4 | Real citizens (LLM) | MUST | passed | Sat 28 Nov 11:30 IST | Sat 28 Nov 02:36 IST | [phase-4](docs/gates/phase-4.md) |
 | 5 | API, stats, world flags | MUST | passed | Sat 28 Nov 14:00 IST | Fri 27 Nov 22:53 IST | [phase-5](docs/gates/phase-5.md) |
 | 6 | Mayor agent | MUST | passed | Sat 28 Nov 17:00 IST | Sat 28 Nov 02:39 IST | [phase-6](docs/gates/phase-6.md) |
-| 7 | Official Production run | MUST | todo | Sat 28 Nov 18:30 IST | — | — |
-| 8 | Calibration page + deploy docs | SHOULD | todo | Sat 28 Nov 21:00 IST | — | — |
-| 9 | Results and docs | MUST | todo | Sun 29 Nov 12:00 IST | — | — |
+| 7 | Official Production run | MUST | building | Sat 28 Nov 18:30 IST | — | — |
+| 8 | Calibration page + deploy docs | SHOULD | building | Sat 28 Nov 21:00 IST | — | — |
+| 9 | Results and docs | MUST | building | Sun 29 Nov 12:00 IST | — | — |
 
 ## Manual tasks
 | ID | Task | Status | Notes |
@@ -21,13 +21,13 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:39 IST
 | MT-01 | Register for Toggle Wars on wemakedevs.org | todo | Steps given 17:16 IST (https://www.wemakedevs.org/hackathons/flagsmith); waiting for `done MT-01`. Not a Gate 0 check, but needed before submission |
 | MT-02 | Public GitHub repo `flagtown` (MIT), cloned, `origin` confirmed | done | Created by the user; verified public + empty, `origin` = https://github.com/bishnu2005/flagtown.git, first commit pushed 17:26 IST; its message was rewritten without the AI co-author line and force-pushed at the user's request (now 1878c50, D-011) |
 | MT-03 | Flagsmith sign-up → organisation → project FlagTown; envs Development, Production, Calibration | done | project 56798 in organisation Maksad; Development, Production, Calibration |
-| MT-04 | Server-side SDK key per environment → `.env` | done (Development) | Production/Calibration keys due by Phases 7/8 |
+| MT-04 | Server-side SDK key per environment → `.env` | done | Development, Production (`ser.Ct…bU`) and Calibration (`ser.9L…BG`) |
 | MT-05 | Admin API key → `FLAGSMITH_ADMIN_API_KEY`; note project ID | done | admin key + FLAGSMITH_PROJECT_ID=56798 |
 | MT-06 | Create the 3 flags from B8 with labelled variations | done (Development) | `flagtown provision` (D-013) |
-| MT-07 | Enable Flagsmith Managed Warehouse per environment | done (Development) | Production/Calibration still to enable |
+| MT-07 | Enable Flagsmith Managed Warehouse per environment | done | doctor shows the warehouse in Development, Production and Calibration |
 | MT-08 | Create metric `add_to_cart` (occurrence, higher is better) | done (Development) | `flagtown provision` |
 | MT-09 | Create 3 segments + `stall_menu_language` override (`hi`) | done (Development) | `flagtown provision` |
-| MT-10 | Create + launch experiment `Combo-first menu` | in progress | Development running (id 1447); Production Phase 7, Calibration Phase 8 |
+| MT-10 | Create + launch experiment `Combo-first menu` | in progress | Development running (id 1447), Calibration running (id 1509, D-033); Production: the user runs `flagtown provision --env production` (Phase 7) |
 | MT-11 | LLM API key (Groq or OpenRouter) → `.env` | done | Groq; model qwen/qwen3.8-27b (D-019). Failover keys `LLM_API_KEY_2`/`_3` are supported (D-017); only one key is set so far |
 | MT-12 | Install + authenticate the Flagsmith CLI | done | CLI v2.0.0, authenticated with the admin key |
 | MT-13 | Screenshots of Flagsmith panels → `docs/screenshots/` | in progress | phase1-dev-exposures.webp, phase4-dev-experiment-overview.webp, phase4-dev-experiment-results.webp |
@@ -35,6 +35,22 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 02:39 IST
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-28 10:15 IST — Phases 7–9 in progress
+- Built:
+  - Pre-registration frozen and tagged `preregistration` (D-031).
+  - Calibration environment set up (D-033).
+  - The `/stall` calibration page and Docker (D-032).
+  - The town UI on real data only, plus the samples API and proposal approval hints (D-034).
+  - The memo number-check calendar fix (D-035).
+- Gate: offline 544 passed + 1 allowed skip (Docker build, D-032) · UI: 45 Vitest tests, type check and build pass.
+- Decisions: D-031–D-035.
+- Problems / fixes:
+  - Automated provisioning of Production was refused by the session's safety check, so the user runs it.
+  - The memo footer's `D-027` only passed the number check on 27 Nov (D-035).
+- Next:
+  - The user provisions Production and starts the official 400-citizen run (CLI, `--blind`).
+  - Meanwhile: Phase 9 docs.
+  - Phase 8 waits on H1 (the phone test).
 ### 2026-11-28 02:39 IST — Phase 6 passed
 - Built: the Mayor (checked memos with mayor-v2, gated proposals, audited executor, results record and fetch). Details in D-026, D-027, D-029.
 - Gate: 480/480 automated · live: 4/4 (Mayor toggle read back by the SDK, Admin API fallback, results fetch, CLI syntax) · human: H1 ✓ (the regenerated memo)

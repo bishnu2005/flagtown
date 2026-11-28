@@ -1,0 +1,306 @@
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { allCitizens, allDecisions, api, messageOf } from "./api";
+import { plural } from "./format";
+import { ExperimentCard } from "./panels/ExperimentCard";
+import { Feed } from "./panels/Feed";
+import { Header, type Choice } from "./panels/Header";
+import { Inspector } from "./panels/Inspector";
+import { MayorPanel } from "./panels/MayorPanel";
+import { ResultsCard } from "./panels/ResultsCard";
+import { openStream, type Stream } from "./socket";
+import { emptyView, reduce } from "./state";
+import { variantColor } from "./town/palette";
+import { Scene } from "./town/scene";
+import { Town } from "./town/Town";
+import type { Citizen, Config, Health, RunSummary, Sample, ScenarioInfo } from "./types";
+
+function liveBlockReason(health: Health | null): string | null {
+  if (!health) return "Checking the server…";
+  if (health.flagsmith.development !== "configured") return "Live runs need the Development server key in .env.";
+  if (!health.llm.configured) return "Live runs need an LLM key in .env.";
+  return null;
+}
+
+export function App() {
+  const [health, setHealth] = useState<Health | null>(null);
+  const [scenarios, setScenarios] = useState<ScenarioInfo[]>([]);
+  const [people, setPeople] = useState<Map<string, Citizen>>(() => new Map());
+  const [samples, setSamples] = useState<Sample[]>([]);
+  const [runs, setRuns] = useState<RunSummary[]>([]);
+  const [choice, setChoice] = useState<Choice | null>(null);
+  const [run, setRun] = useState<RunSummary | null>(null);
+  const [config, setConfig] = useState<Config | null>(null);
+  const [view, dispatch] = useReducer(reduce, emptyView);
+  const [speed, setSpeed] = useState(2);
+  const [segment, setSegment] = useState("all");
+  const [picked, setPicked] = useState<string | null>(null);
+  const [tab, setTab] = useState<"town" | "mayor">("town");
+  const [problem, setProblem] = useState<string | null>(null);
+  const peopleRef = useRef(people);
+  peopleRef.current = people;
+  const stream = useRef<Stream | null>(null);
+  const scene = useMemo(
+    () =>
+      new Scene((id) => {
+        const person = peopleRef.current.get(id);
+        return person ? { home: person.home_tile, seed: person.avatar_seed } : undefined;
+      }),
+    [],
+  );
+
+  const report = useCallback((error: unknown) => setProblem(messageOf(error)), []);
+
+  const closeStream = useCallback(() => {
+    stream.current?.close();
+    stream.current = null;
+  }, []);
+
+  const refreshLists = useCallback(async () => {
+    const [foundSamples, foundRuns] = await Promise.all([api.samples(), api.runs()]);
+    setSamples(foundSamples);
+    setRuns(foundRuns);
+    return { foundSamples, foundRuns };
+  }, []);
+
+  const loadFinished = useCallback(
+    async (runId: string) => {
+      const [stats, decisions] = await Promise.all([api.stats(runId), allDecisions(runId)]);
+      dispatch({ type: "loaded", stats, decisions });
+      scene.reset(1);
+      scene.setResidents(decisions.map((d) => d.citizen_id));
+    },
+    [scene],
+  );
+
+  const watch = useCallback(
+    (runId: string, replay: boolean, rate: number) => {
+      closeStream();
+      scene.reset(replay ? rate : 1);
+      dispatch({ type: "stream", mode: replay ? "replay" : "live" });
+      const opened: Stream = openStream(
+        runId,
+        { replay, speed: rate },
+        (event) => {
+          dispatch({ type: "event", event });
+          scene.apply(event, performance.now());
+        },
+        () => {
+          if (stream.current !== opened) return;
+          stream.current = null;
+          dispatch({ type: "ended" });
+          void (async () => {
+            try {
+              const [latest, stats] = await Promise.all([api.run(runId), api.stats(runId)]);
+              setRun(latest);
+              dispatch({ type: "status", status: latest.status });
+              dispatch({ type: "stats", stats });
+              if (!replay) await refreshLists();
+            } catch (error) {
+              report(error);
+            }
+          })();
+        },
+      );
+      stream.current = opened;
+    },
+    [closeStream, refreshLists, report, scene],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [foundHealth, foundScenarios, citizens] = await Promise.all([api.health(), api.scenarios(), allCitizens()]);
+        const { foundSamples, foundRuns } = await refreshLists();
+        if (cancelled) return;
+        setHealth(foundHealth);
+        setScenarios(foundScenarios);
+        setPeople(new Map(citizens.map((c) => [c.citizen_id, c])));
+        const live = foundRuns.filter((r) => r.mode === "live");
+        const running = live.find((r) => r.status === "running");
+        if (running) setChoice({ runId: running.run_id, source: "run" });
+        else if (foundSamples[0]) setChoice({ runId: foundSamples[0].run_id, source: "sample" });
+        else if (live[0]) setChoice({ runId: live[0].run_id, source: "run" });
+      } catch (error) {
+        if (!cancelled) report(error);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshLists, report]);
+
+  useEffect(() => {
+    if (!choice) return;
+    let cancelled = false;
+    closeStream();
+    setPicked(null);
+    setRun(null);
+    (async () => {
+      try {
+        const summary = choice.source === "sample" ? await api.importSample(choice.runId) : await api.run(choice.runId);
+        const found = await api.config(summary.scenario);
+        if (cancelled) return;
+        dispatch({ type: "select", runId: summary.run_id, status: summary.status });
+        setRun(summary);
+        setConfig(found);
+        if (summary.status === "running") watch(summary.run_id, false, 1);
+        else await loadFinished(summary.run_id);
+      } catch (error) {
+        if (!cancelled) report(error);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      closeStream();
+    };
+  }, [choice, closeStream, loadFinished, report, watch]);
+
+  const startLive = async (scenarioKey: string, size: number) => {
+    try {
+      const started = await api.startRun({ environment: "development", population_size: size, mode: "live", scenario: scenarioKey });
+      await refreshLists();
+      setChoice({ runId: started.run_id, source: "run" });
+    } catch (error) {
+      report(error);
+    }
+  };
+
+  const stopRun = async () => {
+    if (!run) return;
+    try {
+      await api.stopRun(run.run_id);
+    } catch (error) {
+      report(error);
+    }
+  };
+
+  const stopReplay = async () => {
+    closeStream();
+    dispatch({ type: "ended" });
+    if (run) {
+      try {
+        await loadFinished(run.run_id);
+      } catch (error) {
+        report(error);
+      }
+    }
+  };
+
+  const order = useMemo(() => config?.experiment.variants.map((v) => v.value) ?? [], [config]);
+  const allHomes = useMemo(() => new Set([...people.values()].map((p) => `${p.home_tile[0]},${p.home_tile[1]}`)), [people]);
+  const stallName = scenarios.find((s) => s.key === run?.scenario)?.name ?? "";
+  const nameOf = (id: string) => view.names[id] ?? people.get(id)?.name ?? id;
+  const settled = picked !== null && view.feed.some((entry) => entry.citizenId === picked);
+  const idle = run !== null && view.streaming === null && run.status !== "running";
+
+  return (
+    <div className="app">
+      <Header
+        samples={samples}
+        runs={runs}
+        choice={choice}
+        onChoose={setChoice}
+        run={run}
+        streaming={view.streaming}
+        speed={speed}
+        onSpeed={setSpeed}
+        onReplay={() => run && watch(run.run_id, true, speed)}
+        onStopReplay={() => void stopReplay()}
+        onStopRun={() => void stopRun()}
+        scenarios={scenarios}
+        defaultScenario={run?.scenario ?? null}
+        liveBlocked={liveBlockReason(health)}
+        onStartLive={startLive}
+      />
+      {(problem || view.failure) && (
+        <div className="problem" role="alert">
+          <span>{problem ?? view.failure}</span>
+          <button
+            type="button"
+            className="quiet"
+            onClick={() => {
+              setProblem(null);
+              dispatch({ type: "dismiss" });
+            }}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+      <nav className="tabs" aria-label="Views">
+        <button type="button" className={tab === "town" ? "active" : ""} onClick={() => setTab("town")}>
+          Town
+        </button>
+        <button type="button" className={tab === "mayor" ? "active" : ""} onClick={() => setTab("mayor")} disabled={!run}>
+          Mayor
+        </button>
+      </nav>
+      {!run || !config ? (
+        <main className="empty">
+          <p className="muted">{choice ? "Loading the run…" : "No runs yet. Start a live run, or add a recording to samples/."}</p>
+        </main>
+      ) : tab === "mayor" ? (
+        <MayorPanel run={run} />
+      ) : (
+        <main className="town-layout">
+          <section className="stage">
+            <div className="stage-frame">
+              <Town
+                scene={scene}
+                order={order}
+                stallName={stallName}
+                allHomes={allHomes}
+                selected={picked}
+                onPick={setPicked}
+                label={`${stallName}: citizens walk to the stall, read the menu Flagsmith assigned them, and decide.`}
+              />
+              {idle && (
+                <div className="stage-overlay">
+                  <button type="button" className="primary big" onClick={() => watch(run.run_id, true, speed)}>
+                    Replay the visits at {speed}×
+                  </button>
+                  <span>{plural(view.feed.length, "citizen")} visited in this run.</span>
+                </div>
+              )}
+            </div>
+            <div className="legend">
+              {config.experiment.variants.map((variant) => (
+                <span key={variant.value}>
+                  <i className="swatch" style={{ background: variantColor(variant.value, order) }} /> flag {variant.value}
+                </span>
+              ))}
+              <span>🛒 added to cart</span>
+              <span>👋 left</span>
+              <span>💭 reading the menu</span>
+              {view.streaming && <span className="live-dot">{view.streaming === "live" ? "live" : `replay ${speed}×`}</span>}
+            </div>
+            <Feed entries={view.feed} nameOf={nameOf} order={order} selected={picked} onPick={setPicked} />
+          </section>
+          <aside className="side">
+            {picked && (
+              <Inspector
+                runId={run.run_id}
+                citizenId={picked}
+                person={people.get(picked)}
+                settled={settled}
+                order={order}
+                onClose={() => setPicked(null)}
+              />
+            )}
+            <ResultsCard
+              runId={run.run_id}
+              stats={view.stats}
+              official={view.official}
+              variants={config.experiment.variants}
+              segments={config.segments}
+              segment={segment}
+              onSegment={setSegment}
+            />
+            <ExperimentCard config={config} run={run} />
+          </aside>
+        </main>
+      )}
+    </div>
+  );
+}

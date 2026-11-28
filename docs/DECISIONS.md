@@ -449,3 +449,43 @@ Format: `## D-xxx <title> — <date time IST>` → Context / Decision / Why / Co
   - `docker-compose.yml` uses the user's `.env` plus named volumes.
 - **Gate 8's image build is an allowed skip** (`scripts/gates.yaml`, with its reason). Docker is installed, but the user asked that nothing outside the project folder be changed, and a build writes into Docker's storage. The Dockerfile and Compose file are checked statically instead, and `docs/DEPLOY.md` gives the build command.
 - **docs/DEPLOY.md** covers the Cloudflare quick tunnel, Docker and Compose, Render and Railway (with the ephemeral SQLite noted), and the Calibration setup.
+
+## D-033 Calibration environment set up — 2026-11-28 10:15 IST (done after commit 0ffde55)
+- **Context:** Phase 8 needs the Calibration environment ready for real people (B16, MT-10 for Calibration).
+- **Decision:** under the user's typed approval (D-031), the Calibration server-side key was created and written to the git-ignored `.env` (masked `ser.9L…BG`). Then `flagtown provision --env calibration` ran 4 commands, and `Combo-first menu` is running there (experiment id 1509).
+- **Why:** the `/stall` page defaults to `STALL_ENVIRONMENT=calibration`, and humans and synthetic citizens must never share an experiment (A6).
+- **Consequences:** `flagtown doctor --env calibration` is all ✅, warehouse included. Gate 8 still waits on its human check (a phone on mobile data converts through the tunnel).
+
+## D-034 The town UI, built on real data only — 2026-11-28 10:15 IST
+- **Context:** after the backend phases, the user asked for the demo frontend, with no mock or fake data, no unnecessary metrics, and no `//` anywhere. The design had to stay generic: any scenario pack, not just Kulhad Corner.
+- **Decision:** `frontend/` is React 18.3.1 + TypeScript 5.6.3, built with Vite 5.4.11 and tested with Vitest 2.1.8. Every version is pinned exactly, with a committed lockfile and a project-local npm cache.
+  - The API serves the build at `/town/` on its own origin (`create_app(frontend_dir=...)`, mounted only once `frontend/dist/index.html` exists). So every URL in the UI is relative, the WebSocket URL is built with `new URL()` from the page's own address, and there is no CORS.
+  - **Town:** a 2D canvas on the 32×20 grid. Houses sit on the real home tiles of the run's citizens. Trees only go on tiles where no persona lives. There are no roads, because 54 homes sit where straight roads would run.
+  - **What the town shows:** citizens walk to the stall (paths never cross it, checked for all 400 homes × 32 spots) and carry a flag in their variant's colour. They show the recorded final thought in a speech bubble (at most two, never overlapping) and walk home after their outcome is known.
+  - **Panels:** the decision feed (errors and exclusions shown as such, never as decisions), and a citizen panel with the exact page text they read. Results show the local mirror, with "n=k, too few" below the Mayor's `MIN_N`, plus reasons, the `felt_pushy` guardrail and the official Flagsmith result once recorded. There is also an experiment card, and the Mayor (memo, proposals, typed approval, dry run, execute, audit).
+  - **Runs listed:** committed recordings (`GET /api/samples`) and live runs. Mock runs are never listed. A live run started from the UI always runs in Development.
+- **Backend additions:**
+  - `scenario` on every run summary and in the WebSocket snapshot.
+  - `GET /api/samples` and `POST /api/samples/{run_id}/import` (idempotent).
+  - Proposals carry `confirm_with` (what the approver must type) and `needs_experiment_ended`. The UI shows the server's rule instead of copying it.
+- **Tests (Gate 9):**
+  - 45 Vitest tests run on the committed recording, the real persona file and a real memo.
+  - pytest checks:
+    - no `//` in any UI file;
+    - pinned and locked dependencies;
+    - every endpoint the UI calls exists;
+    - no scenario pack's variants, items, flags or names appear in the UI's code;
+    - the same small-sample cutoff as the Mayor;
+    - `npm run check` passes;
+    - a fresh build is served at `/town/`;
+    - the Dockerfile builds the UI where the API looks for it.
+- **Consequences:**
+  - `make ui-setup` / `make ui` / `make ui-dev` / `make ui-check`.
+  - The Docker image builds the UI in a pinned `node:22.11.0-slim` stage.
+  - The official Production run is still started from the CLI and stays variant-blind while it runs (D-031), so the UI shows it only once it's finished.
+
+## D-035 The memo's number check no longer depends on the calendar — 2026-11-28 10:15 IST
+- **Context:** on 28 Nov, three Phase 6 API tests started failing with "memo failed its own number check: ['27']". The memo footer cited decision `D-027` as fixed text. Its 27 had only passed the number check because the runs' own timestamps (27 Nov) put a 27 into the facts.
+- **Decision:** the decision the footer cites is now a fact (`facts.mayor.manual_baseline_decision`), and the footer renders it from there. The check itself is unchanged and no test was loosened.
+- **Why:** every number in a memo must come from its facts on any day (B15.2).
+- **Consequences:** `tests/phase9/test_memo_dates.py` renders the memo with run dates on three different days and requires zero violations. It fails without this fix.

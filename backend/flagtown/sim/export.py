@@ -208,7 +208,7 @@ def import_sample(
             run_id=run_id,
             environment=meta["environment"],
             mode=meta["mode"],
-            scenario=meta.get("scenario", "kulhad_corner"),
+            scenario=meta.get("scenario") or scenario.key,
             status=meta["status"],
             population_size=meta["population_size"],
             model=meta.get("model"),

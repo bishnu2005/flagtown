@@ -51,6 +51,7 @@ def snapshot_from_store(manager: RunManager, run_id: str) -> dict[str, Any] | No
         "data": {
             "run": {
                 "run_id": row.run_id,
+                "scenario": row.scenario,
                 "environment": row.environment,
                 "mode": row.mode,
                 "status": row.status,
