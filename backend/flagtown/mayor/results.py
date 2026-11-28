@@ -140,20 +140,33 @@ def result_from_payload(
 
 
 def fetch_result(
-    settings: Settings, environment: str, scenario: ScenarioPack | None = None
+    settings: Settings,
+    environment: str,
+    scenario: ScenarioPack | None = None,
+    experiment_id: int | None = None,
 ) -> FlagsmithResultIn:
-    """Read the official result of the scenario's experiment in `environment` (Admin API)."""
+    """Read the official result of the scenario's experiment in `environment` (Admin API).
+
+    `experiment_id` is the experiment a run recorded (D-040). Without it: the open experiment on
+    the scenario's flag, else the newest one.
+    """
     from flagtown.flags.admin import AdminApi
 
     pack = scenario or get_scenario(DEFAULT_SCENARIO)
     name = pack.experiment.name
+    from flagtown.flags.experiments import latest_experiment, open_experiment
 
     api = AdminApi(settings)
     try:
         key = api.environment_key(environment.capitalize())
         if not key:
             raise ConfigError(f"No Flagsmith environment named {environment.capitalize()}.")
-        experiment = next((e for e in api.experiments(key) if e.get("name") == name), None)
+        known = api.experiments(key)
+        if experiment_id is not None:
+            experiment = next((e for e in known if e.get("id") == experiment_id), None)
+        else:
+            flag = pack.experiment.flag
+            experiment = open_experiment(known, flag, name) or latest_experiment(known, flag, name)
         if experiment is None:
             raise FlagTownError(
                 f"No experiment {name!r} in {environment} (MT-10).",

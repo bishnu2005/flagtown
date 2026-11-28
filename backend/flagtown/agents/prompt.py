@@ -2,7 +2,7 @@
 
 Each scenario pack carries its own prompt file (`citizen_prompt.md`) and its own persona-card
 lines. The card lines are filled from the shared phrase vocabulary below, built only from the
-person's traits. Kulhad Corner's pack reproduces citizen-v2 byte for byte.
+person's traits. Kulhad Corner's pack is citizen-v3 (D-040).
 
 Integrity (A6):
 - The system prompt and the user template are the same for every variant. Only the page

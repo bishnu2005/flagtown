@@ -119,7 +119,7 @@ reason_tags:
 
 prompt:
   file: citizen_prompt.md
-  version: citizen-v2
+  version: citizen-v3
   card:
     - "You are {name}, {article} {age}-year-old {occupation}."
     - "You have ₹{budget} on you and don't like spending all of it. {sensitivity}"

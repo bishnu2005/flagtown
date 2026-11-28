@@ -42,6 +42,7 @@ PRESET_BASE_URLS = {
     "groq": "https://api.groq.com/openai/v1",
     "openrouter": "https://openrouter.ai/api/v1",
     "ollama": "http://localhost:11434/v1",
+    "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
 }
 MAX_ATTEMPTS = 4
 LONG_WAIT_S = 60.0  # a 429 asking for longer than this means the key's daily allowance is gone
@@ -273,6 +274,8 @@ class LLMClient:
                 "max_tokens": max_tokens,
                 "response_format": {"type": "json_object"},
             }
+            if self.settings.llm_reasoning_effort is not None:  # thinking models (Gemini, D-040)
+                body["reasoning_effort"] = self.settings.llm_reasoning_effort
             try:
                 response = await target.client.post("chat/completions", json=body)
             except httpx.TransportError as exc:  # timeouts, refused or dropped connections

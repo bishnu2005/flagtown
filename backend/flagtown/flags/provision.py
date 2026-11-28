@@ -26,6 +26,7 @@ from flagtown.core.errors import FlagTownError
 from flagtown.flags import sdk_gateway
 from flagtown.flags.admin import AdminApi
 from flagtown.flags.cli_runner import run_cli
+from flagtown.flags.experiments import next_name, open_experiment
 from flagtown.flags.gateway import DEFAULT_BANNER_TEXT
 from flagtown.scenarios import ScenarioPack, get_scenario
 
@@ -274,7 +275,9 @@ def provision(
             metric = created or {"id": "<metric id>"}
 
         # 5. The experiment, in this environment, then start it.
-        experiment = next((e for e in api.experiments(env_key) if e.get("name") == exp.name), None)
+        known = api.experiments(env_key)
+        experiment = open_experiment(known, layout_name, exp.name)  # an ended one stays ended
+        new_name = next_name(known, layout_name, exp.name)
         if experiment is None:
             layout = {f.get("name"): f for f in api.features()}.get(layout_name) or {}
             option = next(
@@ -283,7 +286,7 @@ def provision(
             )
             body = {
                 "feature": layout.get("id", "<feature id>"),
-                "name": exp.name,
+                "name": new_name,
                 "hypothesis": exp.hypothesis,
                 "metrics": [{"metric": metric.get("id"), "expected_direction": "increase"}],
                 "experiment_rollout": {
@@ -299,7 +302,7 @@ def provision(
                 },
             }
             experiment = run(
-                f"create experiment {exp.name} ({exp.rollout_percent}% rollout, {exp.split})",
+                f"create experiment {new_name} ({exp.rollout_percent}% rollout, {exp.split})",
                 [
                     "api",
                     f"api/v1/environments/{env_key}/experiments/",
@@ -313,7 +316,7 @@ def provision(
             experiment = experiment or {"id": "<experiment id>", "status": "draft"}
         if experiment.get("status") != "running":
             run(
-                f"start experiment {exp.name}",
+                f"start experiment {experiment.get('name') or new_name}",
                 [
                     "api",
                     f"api/v1/environments/{env_key}/experiments/{experiment.get('id')}/start/",

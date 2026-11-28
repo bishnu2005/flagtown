@@ -102,6 +102,7 @@ class Run:
     world: WorldPoller | None = None
     world_initial: dict[str, Any] | None = None
     world_changes: list[dict[str, Any]] = field(default_factory=list)
+    flagsmith_experiment: dict[str, Any] | None = None  # the experiment its citizens entered
     outcomes: list[Outcome] = field(default_factory=list)
     inflight: set[asyncio.Task[None]] = field(default_factory=set)
     stop_event: asyncio.Event = field(default_factory=asyncio.Event)
@@ -315,6 +316,11 @@ class RunManager:
             decider=decider,
             scenario=pack,
             budgets=self.budgets,
+            flagsmith_experiment=(
+                await asyncio.to_thread(self.experiment_in, environment, pack)
+                if mode == "live"
+                else None
+            ),
         )
         self.repo.create_run(
             RunRow(
@@ -385,11 +391,38 @@ class RunManager:
             budgets=self.budgets,
             world_initial=self.recorded_meta(run_id).get("world", {}).get("initial"),
             world_changes=list(self.recorded_meta(run_id).get("world", {}).get("changes", [])),
+            flagsmith_experiment=self.recorded_meta(run_id).get("flagsmith_experiment"),
             outcomes=kept,
         )
         self.repo.update_run(run_id, status="running", ended_at=None)
         log.info("run.resume", run_id=run_id, remaining=len(todo))
         return self._launch(run)
+
+    def experiment_in(self, environment: str, pack: ScenarioPack) -> dict[str, Any] | None:
+        """The open Flagsmith experiment a live run's citizens will enter (D-040), or None when
+        there's no Admin API access. Recorded in run.json so results are read from exactly it."""
+        if self.settings.flagsmith_admin_api_key is None:
+            return None
+        from flagtown.flags.admin import AdminApi
+        from flagtown.flags.experiments import open_experiment
+
+        try:
+            api = AdminApi(self.settings)
+            try:
+                key = api.environment_key(environment.capitalize())
+                found = (
+                    open_experiment(
+                        api.experiments(key), pack.experiment.flag, pack.experiment.name
+                    )
+                    if key
+                    else None
+                )
+            finally:
+                api.close()
+        except Exception as exc:  # never block a run on a bookkeeping lookup
+            log.warning("run.experiment_lookup_failed", error=mask_secrets(str(exc))[:200])
+            return None
+        return {"id": found.get("id"), "name": found.get("name")} if found else None
 
     def _launch(self, run: Run) -> Run:
         run.channel.stats_provider = run.stats
@@ -594,6 +627,7 @@ class RunManager:
             "flushed": run.flushed,
             "error": run.error,
             "world": {"initial": run.world_initial, "changes": run.world_changes},
+            "flagsmith_experiment": run.flagsmith_experiment,
             "totals": totals or {},
             "realism": realism_report(  # variant-blind (D-028)
                 run.outcomes, self.people, bundle_word=bundle_word(run.scenario)

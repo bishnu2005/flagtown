@@ -1,7 +1,7 @@
 """The citizen's decision (B11): strict schema, result wrapper, and the Decider interface.
 
 Phase 3 uses the mock decider (agents/mock.py). Phase 4 adds the LLM decider, with the
-`citizen-v2` prompt, repair and retries. Both return a `DecisionResult` that holds a validated
+citizen prompt, repair and retries. Both return a `DecisionResult` that holds a validated
 `CitizenDecision`. A failure raises `DecisionError`, and the engine records it as an error,
 never as a decision.
 """

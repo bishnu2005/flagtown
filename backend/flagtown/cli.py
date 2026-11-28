@@ -1013,7 +1013,13 @@ def results_fetch(run_id: Annotated[str, typer.Argument()]) -> None:
         console.print(f"[red]No run {run_id}.[/]")
         raise typer.Exit(1)
     try:
-        body = fetch_result(settings, run.environment, mayor.runs.scenario_for(run_id))
+        recorded = mayor.runs.recorded_meta(run_id).get("flagsmith_experiment") or {}
+        body = fetch_result(
+            settings,
+            run.environment,
+            mayor.runs.scenario_for(run_id),
+            experiment_id=recorded.get("id"),
+        )
     except (FlagTownError, ConfigError) as exc:
         console.print(f"[bold red]Not fetched:[/] {exc}")
         raise typer.Exit(1) from None

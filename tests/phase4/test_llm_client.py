@@ -257,3 +257,18 @@ def test_calls_waiting_in_the_queue_hold_no_budget(settings_factory) -> None:
     refused = [r for r in results if isinstance(r, BudgetExhausted)]
     assert refused == [], f"{len(refused)} of 20 calls refused while queued"
     assert budget.spent == 20 * 10 and budget.reserved == 0
+
+
+@respx.mock
+def test_reasoning_effort_is_sent_only_when_set(settings_factory) -> None:
+    """D-040: Gemini 3 models always think; LLM_REASONING_EFFORT keeps it minimal. Unset, the
+    request is exactly what Groq got before."""
+    route = respx.post(f"{LLM_URL}/chat/completions").mock(return_value=completion({"ok": True}))
+    plain, _ = client_for(settings_factory())
+    asyncio.run(plain.chat_json(MESSAGES))
+    assert "reasoning_effort" not in json.loads(route.calls[0].request.content)
+    thinking, _ = client_for(
+        settings_factory(LLM_PROVIDER="gemini", LLM_REASONING_EFFORT="minimal")
+    )
+    asyncio.run(thinking.chat_json(MESSAGES))
+    assert json.loads(route.calls[1].request.content)["reasoning_effort"] == "minimal"

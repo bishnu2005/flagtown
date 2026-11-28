@@ -1,4 +1,4 @@
-"""Gate 4 · the citizen-v2 prompt: identical across variants, no banned words, versioned + hashed (A6)."""
+"""Gate 4 · the citizen prompt (citizen-v3 since D-040): identical across variants, no banned words, versioned + hashed (A6)."""
 
 from __future__ import annotations
 
@@ -52,8 +52,8 @@ def test_prompt_contains_no_banned_words(variant: str, language: str, banner: st
 
 
 def test_prompt_is_versioned_and_hashed() -> None:
-    assert PROMPT_VERSION == "citizen-v2"
-    assert PROMPT.version == "citizen-v2"
+    assert PROMPT_VERSION == "citizen-v3"
+    assert PROMPT.version == "citizen-v3"
     assert PROMPT.sha256 == hashlib.sha256(PROMPT_PATH.read_bytes()).hexdigest()
     assert len(PROMPT.sha256) == 64
 

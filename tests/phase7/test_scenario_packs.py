@@ -293,7 +293,7 @@ def test_the_api_lists_and_runs_any_pack(client) -> None:
     config = client.get("/api/config?scenario=data_recharge").json()
     assert config["scenario"] == "data_recharge"
     assert config["experiment"]["flag"] == "recharge_page_layout"
-    assert config["prompt"]["version"] == "recharge-v1"
+    assert config["prompt"]["version"] == "recharge-v2"
     check_error(client.get("/api/config?scenario=nope"), 400, "bad_request")
     started = client.post(
         "/api/runs",

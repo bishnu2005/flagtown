@@ -1,7 +1,7 @@
 {
-  "prompt_version": "citizen-v2",
-  "prompt_sha256": "6318c5796640799ffced50fa5194d852784cb0066b1784ec8b9f329c28aa2b96",
-  "render_sha256": "ebad06b51d5a9a7c15b583e8b822a181548040b29a8cbe0404993a8faaf25dbb",
+  "prompt_version": "citizen-v3",
+  "prompt_sha256": "3b685be4cb25fb3eb4be1f88a9480bd7bc6aa98b379da3fba6a50d92d6e0db10",
+  "render_sha256": "ada253484de5659cda2721f299388e5323894b59f9469ef6d3e17b1fbfa34fe3",
   "persona_sha256": "035324f8a5bade99ad5afa70f345bd541e7f953939ff9b036bf33667418f4d95",
   "pages": {
     "a_la_carte|en|False|2g": [

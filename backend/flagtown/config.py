@@ -21,7 +21,8 @@ from flagtown.core.redact import mask_secrets
 
 FlagsmithEnv = Literal["development", "production", "calibration"]
 FLAGSMITH_ENVS: tuple[FlagsmithEnv, ...] = ("development", "production", "calibration")
-LlmProvider = Literal["groq", "openrouter", "ollama", "mock"]
+LlmProvider = Literal["groq", "openrouter", "ollama", "gemini", "mock"]
+ReasoningEffort = Literal["none", "minimal", "low", "medium", "high"]
 
 ENV_FILE_VAR = "FLAGTOWN_ENV_FILE"
 DEFAULT_ENV_FILE = ".env"
@@ -59,6 +60,7 @@ class Settings(BaseSettings):
     llm_api_key_2: SecretStr | None = None  # failover keys: same provider and model (D-017)
     llm_api_key_3: SecretStr | None = None
     llm_model: str | None = None
+    llm_reasoning_effort: ReasoningEffort | None = None  # sent only when set (Gemini, D-040)
     llm_temperature: float = Field(ge=0, le=2)
     llm_max_tokens: int = Field(ge=1)
     llm_timeout_s: float = Field(gt=0)

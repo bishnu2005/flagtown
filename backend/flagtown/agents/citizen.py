@@ -1,6 +1,6 @@
 """The citizen: an LLM reading the page their variant rendered, in character (B11).
 
-`LLMDecider.decide` sends the citizen-v2 prompt and validates the reply against the strict
+`LLMDecider.decide` sends the scenario's citizen prompt and validates the reply against the strict
 schema. Then:
 - Invalid JSON, or JSON that breaks the schema, gets a repair prompt (at most 2) and then
   becomes an error.
