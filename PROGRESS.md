@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 12:05 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 19:14 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -35,6 +35,15 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 12:05 IST
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-28 19:14 IST — Official Run 11 waits for Gemini's daily quota (resume tomorrow, free)
+- Run 11 (`run_20261128-1310_prod_upqy`, experiment "Combo-first menu #2", id 1677) is clean so far: 373 of 400 decided.
+- The rest were refused by Gemini's free daily quota (500 requests per model). They are retryable (D-043). No billing, by the user's choice.
+- **Exact next steps (anyone can do them):**
+  1. After about 13:30 IST on 29 Nov (Gemini's reset at midnight Pacific), run `uv run flagtown resume 11`. It should end `status completed` with 400 decided.
+  2. Write `docs/gates/phase-7-run.json` as `{"run_id": "run_20261128-1310_prod_upqy"}`, then run `make gate P=7 CONFIRM=H1,H2`. H1: a screenshot of experiment #2's exposures. H2: the Production approval quoted in D-031.
+  3. Run `uv run flagtown results fetch 11`, then `uv run flagtown mayor brief 11`.
+  4. Write `docs/RESULTS.md`: the official result with its source (`flagsmith_api`), the run id, the local mirror, segments, reasons, the guardrail, and the runs set aside (6, 9, 10). Then `make gate P=9 CONFIRM=H1`.
+  5. Commit, push, record the video (docs/DEMO_SCRIPT.md, docs/RUNBOOK.md), and submit by 29 Nov 20:00 IST.
 ### 2026-11-28 12:05 IST — Official run restarts on Gemini (D-040); plain-word UI (D-041)
 - Run 6 (Groq) is set aside at 156/400: Groq's free tier caps this model at 200k tokens a day. Its results stay unseen and unreported.
 - Built:
