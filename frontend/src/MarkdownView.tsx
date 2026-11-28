@@ -1,13 +1,33 @@
 import { Fragment, type ReactNode } from "react";
-import { parseMarkdown, type Block, type Inline } from "./markdown";
+import { clean } from "./format";
+import { parseMarkdown, plainText, type Block, type Inline } from "./markdown";
+
+const FOR_THE_RECORD = new Set(["Setup", "Proposed actions"]);
+
+export function forPeople(blocks: Block[]): Block[] {
+  const out: Block[] = [];
+  let skipLevel = 0;
+  for (const block of blocks) {
+    if (block.kind === "rule") break;
+    if (block.kind === "heading") {
+      if (block.level === 1) continue;
+      if (skipLevel && block.level <= skipLevel) skipLevel = 0;
+      if (!skipLevel && FOR_THE_RECORD.has(plainText(block.children).trim())) {
+        skipLevel = block.level;
+        continue;
+      }
+    }
+    if (!skipLevel) out.push(block);
+  }
+  return out;
+}
 
 function inline(nodes: Inline[]): ReactNode[] {
   return nodes.map((node, index) => {
     switch (node.kind) {
       case "text":
-        return <Fragment key={index}>{node.text}</Fragment>;
       case "code":
-        return <code key={index}>{node.text}</code>;
+        return <Fragment key={index}>{clean(node.text)}</Fragment>;
       case "strong":
         return <strong key={index}>{inline(node.children)}</strong>;
       case "em":
@@ -19,7 +39,7 @@ function inline(nodes: Inline[]): ReactNode[] {
 function block(node: Block, index: number): ReactNode {
   switch (node.kind) {
     case "heading": {
-      const level = Math.min(node.level + 2, 6);
+      const level = Math.min(node.level + 1, 6);
       const Tag = `h${level}` as "h3" | "h4" | "h5" | "h6";
       return <Tag key={index}>{inline(node.children)}</Tag>;
     }
@@ -64,5 +84,5 @@ function block(node: Block, index: number): ReactNode {
 }
 
 export function MarkdownView({ source }: { source: string }) {
-  return <div className="markdown">{parseMarkdown(source).map(block)}</div>;
+  return <div className="markdown">{forPeople(parseMarkdown(source)).map(block)}</div>;
 }

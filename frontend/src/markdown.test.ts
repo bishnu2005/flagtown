@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseInline, parseMarkdown, plainText, type Block } from "./markdown";
 import { repoText } from "./recordings";
+import { clean } from "./format";
+import { forPeople } from "./MarkdownView";
 
 function kinds(blocks: Block[]): string[] {
   return blocks.map((b) => b.kind);
@@ -85,6 +87,41 @@ describe("parseMarkdown", () => {
     expect(tables.length).toBeGreaterThanOrEqual(2);
     for (const table of tables) {
       for (const row of table.rows) expect(row).toHaveLength(table.header.length);
+    }
+  });
+});
+
+describe("the memo as people read it", () => {
+  function texts(blocks: Block[]): string[] {
+    return blocks.flatMap((b): string[] => {
+      switch (b.kind) {
+        case "heading":
+        case "paragraph":
+          return [plainText(b.children)];
+        case "list":
+          return b.items.flatMap(texts);
+        case "quote":
+          return texts(b.blocks);
+        case "table":
+          return [...b.header, ...b.rows.flat()].map(plainText);
+        case "rule":
+          return [];
+      }
+    });
+  }
+
+  it("leaves out the setup, the commands and the footer, and shows no symbols or emojis", () => {
+    const source = repoText("docs/gates/phase-6-memo.md");
+    const blocks = forPeople(parseMarkdown(source.slice(source.indexOf("# Mayor's memo"))));
+    const headings = blocks.flatMap((b) => (b.kind === "heading" ? [plainText(b.children)] : []));
+    expect(headings).toContain("Verdict");
+    expect(headings).toContain("Why");
+    expect(headings).not.toContain("Setup");
+    expect(headings).not.toContain("Proposed actions");
+    expect(blocks.some((b) => b.kind === "heading" && b.level === 1)).toBe(false);
+    for (const text of texts(blocks).map(clean)) {
+      expect(text).not.toMatch(/[_-]/);
+      expect(text).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
     }
   });
 });

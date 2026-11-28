@@ -224,7 +224,9 @@ export interface DecisionDetail extends DecisionSummary {
   error_message: string | null;
   snapshot_text: string | null;
   snapshot_sha256: string | null;
+  snapshot_text_english: string | null;
   menu: { sections?: { items?: MenuItem[] }[] } | null;
+  menu_english: { sections?: { items?: MenuItem[] }[] } | null;
   model: string | null;
   temperature: number | null;
   prompt_version: string | null;

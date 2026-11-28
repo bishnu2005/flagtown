@@ -94,5 +94,32 @@ export function withoutEmoji(text: string): string {
 }
 
 export function isBlind(run: { environment: string; status: string }): boolean {
-  return run.environment === "production" && run.status === "running";
+  return run.environment === "production" && run.status !== "completed";
+}
+
+const HINDI_RUN = /[\u0900-\u097F][\u0900-\u097F\s\d\u20B9,.!?'"\u2018\u2019\u201C\u201D\u0964-]*[\u0900-\u097F\u0964]/g;
+
+export function clean(text: string | null | undefined): string {
+  if (!text) return "";
+  return withoutEmoji(text)
+    .replace(HINDI_RUN, "(written in Hindi)")
+    .replace(/(\d%?)\s*[–—]\s*(\d)/g, "$1 to $2")
+    .replace(/\s+[−–]\s+/g, " vs ")
+    .replace(/(\S)[_-]+(?=\S)/g, "$1 ")
+    .replace(/(^|\s)[_-]+(?=\S)/g, "$1")
+    .replace(/[_]+/g, " ")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+export function modelName(model: string | null | undefined): string {
+  if (!model) return "—";
+  const name = clean(model.split("/").pop() ?? model);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+const DEVANAGARI = /[ऀ-ॿ]/;
+
+export function inHindi(text: string | null | undefined): boolean {
+  return Boolean(text && DEVANAGARI.test(text));
 }

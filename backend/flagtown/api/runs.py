@@ -270,7 +270,14 @@ class DecisionDetail(DecisionSummary):
     error_message: str | None
     snapshot_text: str | None
     snapshot_sha256: str | None
+    snapshot_text_english: str | None = Field(
+        description="When the citizen read another language: the same page rendered in English, "
+        "for people reading the decision (the citizen saw snapshot_text)"
+    )
     menu: dict[str, Any] | None
+    menu_english: dict[str, Any] | None = Field(
+        description="The same menu in English when the citizen read another language"
+    )
     model: str | None
     temperature: float | None
     prompt_version: str | None
@@ -342,25 +349,34 @@ async def run_decision(run_id: str, citizen_id: str, request: Request) -> Decisi
             status_code=404,
         )
     menu = None
+    english = None
+    menu_english = None
     person = next((p for p in manager.people if p.citizen_id == citizen_id), None)
     if outcome.variant is not None and person is not None:
-        menu = (
-            manager.scenario_for(run_id)
-            .render(
+        pack = manager.scenario_for(run_id)
+        menu = pack.render(
+            outcome.variant,
+            language=outcome.language or "en",
+            banner_text=outcome.banner_text,
+            network=person.traits.network,
+        ).menu
+        if (outcome.language or "en") != "en":
+            page = pack.render(
                 outcome.variant,
-                language=outcome.language or "en",
+                language="en",
                 banner_text=outcome.banner_text,
                 network=person.traits.network,
             )
-            .menu
-        )
+            english, menu_english = page.snapshot, page.menu
     return DecisionDetail(
         **_summary_fields(outcome),
         run_id=run_id,
         error_message=outcome.error_message,
         snapshot_text=outcome.snapshot_text,
         snapshot_sha256=outcome.snapshot_sha256,
+        snapshot_text_english=english,
         menu=menu,
+        menu_english=menu_english,
         model=outcome.model,
         temperature=outcome.temperature,
         prompt_version=outcome.prompt_version,

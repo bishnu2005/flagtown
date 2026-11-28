@@ -208,3 +208,17 @@ def test_a_run_going_in_another_process_reports_pooled_progress_only(client) -> 
         "excluded",
         "untracked_conversions",
     }, "totals only: nothing per version"
+
+
+def test_the_mayor_wont_report_a_production_run_that_never_completed(client) -> None:
+    from support.mayor import store_run
+
+    for status in ("paused", "stopped"):
+        run_id = store_run(
+            client.app.state.repo,
+            run_id=f"run_20261128-0700_prod_{status[:4]}",
+            environment="production",
+            status=status,
+        )
+        refused = client.post(f"/api/mayor/brief/{run_id}", params={"use_llm": "false"})
+        assert refused.status_code == 409, refused.text

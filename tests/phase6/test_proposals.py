@@ -92,8 +92,9 @@ def test_followup_variants_come_from_the_top_leave_reasons() -> None:
         ("lite_menu", "slow_page", 3),
         ("soft_highlight", "felt_pushy", 2),
     ):
-        words = tag.replace("_", " ")  # plain reason words (D-036)
-        assert f"`{key_}` answers {words} ({n} citizens left giving it)" in followup.rationale
+        words = tag.replace("_", " ")  # plain words, no keys (D-036, D-041)
+        assert f"(for people who said {words}: {n} left giving it)" in followup.rationale
+        assert key_ not in followup.rationale
         assert f"{key_} for {tag}" in displays[0]  # and in the flag's own description
 
 

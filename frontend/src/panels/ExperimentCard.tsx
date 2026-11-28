@@ -1,4 +1,4 @@
-import { clockTime, nice, plural, span, withoutEmoji } from "../format";
+import { clean, clockTime, modelName, nice, plural, span } from "../format";
 import { variantColor } from "../town/palette";
 import type { Config, RunSummary } from "../types";
 
@@ -13,8 +13,8 @@ export function ExperimentCard({ config, run }: ExperimentCardProps) {
   return (
     <section className="card">
       <h2>What's being tested</h2>
-      <p className="lead">{experiment.name}</p>
-      <p className="hypothesis">{experiment.hypothesis}</p>
+      <p className="lead">{clean(experiment.name)}</p>
+      <p className="hypothesis">{clean(experiment.hypothesis)}</p>
       <ul className="variants">
         {experiment.variants.map((variant) => (
           <li key={variant.value}>
@@ -22,7 +22,7 @@ export function ExperimentCard({ config, run }: ExperimentCardProps) {
             <div>
               <b>{nice(variant.value)}</b>{" "}
               <span className="muted">{variant.role === "control" ? "the current version" : "the new version"}</span>
-              <div className="muted">{withoutEmoji(variant.description)}</div>
+              <div className="muted">{clean(variant.description)}</div>
             </div>
           </li>
         ))}
@@ -35,16 +35,14 @@ export function ExperimentCard({ config, run }: ExperimentCardProps) {
           {experiment.split} for {experiment.rollout_percent === 100 ? "everyone" : `${experiment.rollout_percent}% of visitors`}
         </dd>
         <dt>In Flagsmith</dt>
-        <dd>
-          flag <code>{experiment.flag}</code>
-        </dd>
+        <dd>a flag with these two versions, and an experiment that counts each visit and purchase</dd>
         <dt>This run</dt>
         <dd>
           {run.label} · {nice(run.environment)} · {plural(run.population_size, "citizen")} · {clockTime(run.started_at)} ·{" "}
           took {span(run.started_at, run.ended_at)}
         </dd>
         <dt>Citizens' AI</dt>
-        <dd>{run.model ?? "—"}</dd>
+        <dd>{modelName(run.model)}</dd>
       </dl>
     </section>
   );

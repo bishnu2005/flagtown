@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { allCitizens, allDecisions, api, messageOf } from "./api";
-import { isBlind, nice, plural } from "./format";
+import { clean, isBlind, nice, plural } from "./format";
 import { PixelIcon } from "./PixelIcon";
 import { ExperimentCard } from "./panels/ExperimentCard";
 import { Feed } from "./panels/Feed";
@@ -222,7 +222,7 @@ export function App() {
 
   const order = useMemo(() => config?.experiment.variants.map((v) => v.value) ?? [], [config]);
   const allHomes = useMemo(() => new Set([...people.values()].map((p) => `${p.home_tile[0]},${p.home_tile[1]}`)), [people]);
-  const stallName = scenarios.find((s) => s.key === run?.scenario)?.name ?? "";
+  const stallName = clean(scenarios.find((s) => s.key === run?.scenario)?.name ?? "");
   const nameOf = (id: string) => view.names[id] ?? people.get(id)?.name ?? id;
   const settled = picked !== null && view.feed.some((entry) => entry.citizenId === picked);
   const idle = run !== null && view.streaming === null && run.status !== "running";
@@ -295,13 +295,19 @@ export function App() {
       ) : isBlind(run) ? (
         <main className="town-layout">
           <section className="card blind">
-            <h2>{run.label}: the official run is going</h2>
-            <Progress done={run.counts.citizens ?? 0} total={run.population_size} />
+            <h2>
+              {run.label}: {run.status === "running" ? "the official run is going" : "this official run stopped before the end"}
+            </h2>
+            <Progress done={run.counts.decided ?? run.counts.citizens ?? 0} total={run.population_size} />
             <p>
-              To keep the experiment fair, FlagTown doesn't show which version is ahead until every citizen has
-              visited. That rule was written down before the run started, so nobody can stop early on a lucky lead.
+              To keep the experiment fair, FlagTown shows a Production run's results only once every citizen has visited.
+              That rule was written down before the run started, so nobody can stop early on a lucky lead.
             </p>
-            <p className="muted small">This page checks again every 15 seconds and shows the results when the run is done.</p>
+            <p className="muted small">
+              {run.status === "running"
+                ? "This page checks again every 15 seconds and shows the results when the run is done."
+                : "Its results stay hidden: a run that never finished isn't a result."}
+            </p>
           </section>
           <aside className="side">
             <ExperimentCard config={config} run={run} />

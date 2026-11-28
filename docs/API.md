@@ -242,7 +242,9 @@ Request and response models, from the OpenAPI schema.
 | `error_message` | string or null | yes |  |
 | `snapshot_text` | string or null | yes |  |
 | `snapshot_sha256` | string or null | yes |  |
+| `snapshot_text_english` | string or null | yes | When the citizen read another language: the same page rendered in English, for people reading the decision (the citizen saw snapshot_text) |
 | `menu` | object or null | yes |  |
+| `menu_english` | object or null | yes | The same menu in English when the citizen read another language |
 | `model` | string or null | yes |  |
 | `temperature` | number or null | yes |  |
 | `prompt_version` | string or null | yes |  |

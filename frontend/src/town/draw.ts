@@ -1,4 +1,4 @@
-import { withoutEmoji } from "../format";
+import { clean } from "../format";
 import { COLS, PLAZA, ROWS, STALL, TILE, inside, type Point } from "./geometry";
 import { iconPixels, lookFor, tileNoise, variantColor, type IconKind } from "./palette";
 import type { Resident, Scene, Sprite } from "./scene";
@@ -340,6 +340,6 @@ export function drawFrame(canvas: HTMLCanvasElement, scene: Scene, now: number, 
     const at = scene.position(sprite, now);
     bubble(ctx, `“${sprite.thought}”`, at.x * TILE * pen.scale, (at.y * TILE - 20) * pen.scale, paint.dpr, taken);
   }
-  const banner = scene.banner ? withoutEmoji(scene.banner) : "";
+  const banner = scene.banner ? clean(scene.banner) : "";
   if (banner) bannerRibbon(ctx, banner, pen.scale, paint.dpr);
 }

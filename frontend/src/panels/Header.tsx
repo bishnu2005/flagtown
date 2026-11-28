@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { clockTime, nice, plural } from "../format";
+import { clean, clockTime, isBlind, nice, plural } from "../format";
 import type { RunSummary, Sample, ScenarioInfo } from "../types";
 
 export interface Choice {
@@ -90,7 +90,7 @@ export function Header(props: HeaderProps) {
             )}
           </select>
         </label>
-        {run && !running && (
+        {run && !running && !isBlind(run) && (
           <>
             <label className="field">
               <span>Speed</span>
@@ -133,7 +133,7 @@ export function Header(props: HeaderProps) {
             <select value={chosenScenario} onChange={(event) => setScenario(event.target.value)}>
               {props.scenarios.map((s) => (
                 <option key={s.key} value={s.key}>
-                  {s.name}: {s.experiment}
+                  {clean(s.name)}: {clean(s.experiment)}
                 </option>
               ))}
             </select>

@@ -263,19 +263,19 @@ def _followup(
                 )
             )
         )
-    links = " ".join(
-        f"`{ideas[tag][0]}` answers {_words(tag)} ({n} citizens left giving it): {ideas[tag][1]}."
+    links = "; ".join(
+        f"{ideas[tag][1]} (for people who said {_words(tag)}: {n} left giving it)"
         for tag, n in ranked
     )
     return ProposalDraft(
         kind="create_followup_flag",
-        title="Create a follow-up flag for the next test (off everywhere, no experiment)",
+        title="Create a follow up flag for the next test (off everywhere, no experiment)",
         rationale=(
-            f"A new flag, `{name}`, with one variant per top reason for leaving. {links} "
-            f"Flagsmith features are project-wide, so `{name}` will exist in every "
-            "environment, Production included, switched off there too. That's why approving it "
-            'needs "production" typed. Every variant starts at weight 0 and the flag starts '
-            "off, so nobody sees any of them until someone sets up a new experiment."
+            f"A new flag for the next test, with one version for each top reason people gave for "
+            f"leaving: {links}. Flagsmith flags exist in every environment, Production included, "
+            "so it is created there too, switched off. That's why approving it needs "
+            '"production" typed. Every version starts at 0% and the flag starts off, so nobody '
+            "sees any of them until someone sets up a new experiment."
         ),
         environment=PROJECT_WIDE,
         risk="medium",

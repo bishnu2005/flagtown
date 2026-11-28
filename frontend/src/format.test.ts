@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SMALL_SAMPLE, conversionCell, humanize, isBlind, nice, percent, place, plural, runRef, rupees, span, statusWords, withoutEmoji, words } from "./format";
+import { SMALL_SAMPLE, clean, conversionCell, humanize, inHindi, isBlind, modelName, nice, percent, place, plural, runRef, rupees, span, statusWords, withoutEmoji, words } from "./format";
 
 describe("percent", () => {
   it("shows whole percents without decimals and others with one", () => {
@@ -81,9 +81,46 @@ describe("plain names", () => {
 });
 
 describe("the official run stays blind while it runs", () => {
-  it("hides results only for a Production run that is still going", () => {
+  it("hides a Production run's results until it has completed", () => {
     expect(isBlind({ environment: "production", status: "running" })).toBe(true);
+    expect(isBlind({ environment: "production", status: "paused" })).toBe(true);
+    expect(isBlind({ environment: "production", status: "stopped" })).toBe(true);
     expect(isBlind({ environment: "production", status: "completed" })).toBe(false);
     expect(isBlind({ environment: "development", status: "running" })).toBe(false);
+  });
+});
+
+describe("clean: what people read has no underscores, hyphens or emojis", () => {
+  it("turns keys and hyphenated words into plain words", () => {
+    expect(clean("recharge_page_layout_v2")).toBe("recharge page layout v2");
+    expect(clean("Combo-first menu for budget-conscious, time-pressed visitors")).toBe(
+      "Combo first menu for budget conscious, time pressed visitors",
+    );
+    expect(clean("a remind-me-later button")).toBe("a remind me later button");
+  });
+
+  it("reads ranges and differences as words", () => {
+    expect(clean("26.6%–63.1%")).toBe("26.6% to 63.1%");
+    expect(clean("Combo first − A la carte: +36 points")).toBe("Combo first vs A la carte: +36 points");
+  });
+
+  it("drops emojis and keeps prices and dashes between words", () => {
+    expect(clean("Today's pick ⭐ — ₹30")).toBe("Today's pick — ₹30");
+  });
+
+  it("names models plainly", () => {
+    expect(modelName(["qwen", "qwen3.8-27b"].join("/"))).toBe("Qwen3.8 27b");
+    expect(modelName("gemini-3.5-flash-lite")).toBe("Gemini 3.5 flash lite");
+  });
+
+  it("replaces Hindi text with a plain note", () => {
+    expect(clean("\u201C\u0938\u092E\u094B\u0938\u093E \u0916\u093E\u0928\u093E \u0939\u0948\u0964 \u20B95 \u092C\u091A\u0947\u0902\u0917\u0947\u0964\u201D")).toBe(
+      "\u201C(written in Hindi)\u201D",
+    );
+  });
+
+  it("spots Hindi text", () => {
+    expect(inHindi("समोसा")).toBe(true);
+    expect(inHindi("samosa")).toBe(false);
   });
 });

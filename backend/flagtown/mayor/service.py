@@ -177,6 +177,11 @@ class MayorService:
             raise RunNotFound(f"No run {run_id}.")
         if run.status not in FINISHED:
             raise RunConflict(f"{run_id} is {run.status}; the Mayor briefs finished runs only.")
+        if run.environment == "production" and run.status != "completed":
+            raise RunConflict(  # an official run that never finished is not a result (D-040)
+                f"{run_id} is a Production run that {run.status} before every citizen visited; "
+                "its results stay unreported."
+            )
         s = self.settings
         scenario = self.runs.scenario_for(run_id)
         facts = build_facts(

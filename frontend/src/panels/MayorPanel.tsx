@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, messageOf } from "../api";
-import { clockTime, place, statusWords, words } from "../format";
-import { parseInline, type Inline } from "../markdown";
+import { clean, clockTime, isBlind, modelName, place, statusWords, words } from "../format";
 import { MarkdownView } from "../MarkdownView";
 import type { AuditEntry, Execution, Memo, Proposal, RunSummary } from "../types";
 
@@ -21,22 +20,6 @@ function storeName(name: string): void {
   } catch {
     return;
   }
-}
-
-function InlineText({ text }: { text: string }) {
-  const render = (nodes: Inline[]) =>
-    nodes.map((node, i) =>
-      node.kind === "code" ? (
-        <code key={i}>{node.text}</code>
-      ) : node.kind === "text" ? (
-        <span key={i}>{node.text}</span>
-      ) : node.kind === "strong" ? (
-        <strong key={i}>{render(node.children)}</strong>
-      ) : (
-        <em key={i}>{render(node.children)}</em>
-      ),
-    );
-  return <>{render(parseInline(text))}</>;
 }
 
 const ACTION_WORDS: Record<string, string> = {
@@ -92,13 +75,11 @@ function Suggestion({ proposal, approver, fromAnotherRun, onDone, onProblem }: S
   return (
     <article className={`suggestion status-${proposal.status}`}>
       <header>
-        <h3>{proposal.title}</h3>
+        <h3>{clean(proposal.title)}</h3>
         <span className={`badge ${proposal.status}`}>{statusWords(proposal.status, proposal.decided_by)}</span>
       </header>
       {fromAnotherRun && <p className="muted small">Suggested earlier, after another run. Still waiting for you.</p>}
-      <p>
-        <InlineText text={proposal.rationale} />
-      </p>
+      <p>{clean(proposal.rationale)}</p>
       <dl className="facts compact">
         <dt>Where it changes</dt>
         <dd>{place(proposal.environment)}</dd>
@@ -115,10 +96,10 @@ function Suggestion({ proposal, approver, fromAnotherRun, onDone, onProblem }: S
           </>
         )}
       </dl>
-      <details>
-        <summary>The exact Flagsmith command</summary>
-        <pre className="commands">{proposal.commands.join("\n")}</pre>
-      </details>
+      <p className="muted small">
+        Runs {proposal.commands.length === 1 ? "one Flagsmith command" : `${proposal.commands.length} Flagsmith commands`}.
+        Preview shows what would happen without changing anything.
+      </p>
       {proposal.status === "pending" && (
         <div className="actions">
           <label className="field">
@@ -154,17 +135,19 @@ function Suggestion({ proposal, approver, fromAnotherRun, onDone, onProblem }: S
         </div>
       )}
       {execution && (
-        <div className="execution">
-          <h4>{execution.dry_run ? "Preview: this is what would run" : "What ran"}</h4>
-          <ul>
-            {execution.attempts.map((attempt, i) => (
-              <li key={i}>
-                <code>{attempt.command}</code>{" "}
-                <b>{attempt.outcome === "ok" ? "worked" : attempt.outcome === "dry_run" ? "not run" : "failed"}</b>
-                {attempt.detail && attempt.outcome === "error" ? `: ${attempt.detail}` : ""}
-              </li>
-            ))}
-          </ul>
+        <div className={`execution ${execution.dry_run ? "" : execution.attempts.every((a) => a.outcome === "ok") ? "good" : "bad"}`}>
+          {execution.dry_run ? (
+            <p>
+              Preview only: {execution.attempts.length === 1 ? "one command" : `${execution.attempts.length} commands`} would run in
+              Flagsmith. Nothing was changed.
+            </p>
+          ) : execution.attempts.every((a) => a.outcome === "ok") ? (
+            <p>Done. Flagsmith accepted the change.</p>
+          ) : (
+            <p>
+              It didn't work: {clean(execution.attempts.find((a) => a.outcome === "error")?.detail ?? "Flagsmith refused it")}
+            </p>
+          )}
         </div>
       )}
     </article>
@@ -222,7 +205,7 @@ export function MayorPanel({ run }: MayorPanelProps) {
     }
   };
 
-  const finished = run.status !== "running";
+  const finished = run.status !== "running" && !isBlind(run);
   return (
     <main className="mayor">
       <section className="card guide">
@@ -269,7 +252,13 @@ export function MayorPanel({ run }: MayorPanelProps) {
             A new report reads the run again. Suggestions that are still waiting are kept, not copied.
           </p>
         )}
-        {!finished && <p className="muted">This run is still going. The Mayor reviews it once it's finished.</p>}
+        {!finished && (
+          <p className="muted">
+            {isBlind(run)
+              ? "This is a Production run that hasn't completed. The Mayor reports on it only once every citizen has visited."
+              : "This run is still going. The Mayor reviews it once it's finished."}
+          </p>
+        )}
         {problem && (
           <p className="problem-inline" role="alert">
             {problem}
@@ -283,7 +272,7 @@ export function MayorPanel({ run }: MayorPanelProps) {
             <>
               <p className="muted small">
                 Written {clockTime(memo.created_at)}
-                {memo.source === "llm" ? ` by ${memo.model ?? "the AI"}, numbers checked` : ", from the numbers only"}
+                {memo.source === "llm" ? ` by ${modelName(memo.model)}, numbers checked` : ", from the numbers only"}
               </p>
               <MarkdownView source={memo.markdown} />
             </>
@@ -339,7 +328,7 @@ export function MayorPanel({ run }: MayorPanelProps) {
                   {history.map((row) => (
                     <tr key={row.id}>
                       <td>{clockTime(row.at)}</td>
-                      <td>{row.actor}</td>
+                      <td>{clean(row.actor)}</td>
                       <td>
                         {ACTION_WORDS[row.action] ?? words(row.action)}
                         {row.dry_run ? " (preview)" : ""}

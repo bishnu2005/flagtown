@@ -147,3 +147,21 @@ def test_a_runs_memos_are_listed_newest_first(client) -> None:
     )
     assert [m["memo_id"] for m in listed] == list(reversed(made))
     assert all(m["run_id"] == DEMO_ID for m in listed)
+
+
+def test_a_hindi_readers_page_also_comes_in_english_for_people_reading_it(client) -> None:
+    client.post(f"/api/samples/{DEMO_ID}/import")
+    assigned = {e["citizen_id"]: e["data"] for e in DEMO_EVENTS if e["type"] == "citizen.assigned"}
+    hindi = next(cid for cid, d in assigned.items() if d.get("language") == "hi")
+    english = next(cid for cid, d in assigned.items() if d.get("language") == "en")
+    detail = client.get(f"/api/runs/{DEMO_ID}/decisions/{hindi}").json()
+    assert detail["snapshot_text"] != detail["snapshot_text_english"], (
+        "the citizen's own page is kept"
+    )
+    assert detail["snapshot_text_english"] and not any(
+        "ऀ" <= ch <= "ॿ" for ch in detail["snapshot_text_english"]
+    ), "no Devanagari in the English rendering"
+    assert (
+        client.get(f"/api/runs/{DEMO_ID}/decisions/{english}").json()["snapshot_text_english"]
+        is None
+    )

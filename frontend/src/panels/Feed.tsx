@@ -1,4 +1,4 @@
-import { nice, rupees, words } from "../format";
+import { clean, inHindi, nice, rupees, words } from "../format";
 import { PixelIcon } from "../PixelIcon";
 import type { FeedEntry } from "../state";
 import { variantColor } from "../town/palette";
@@ -48,7 +48,12 @@ export function Feed({ entries, nameOf, order, selected, onPick, limit = 60 }: F
                         </span>
                       )}
                     </span>
-                    {entry.thought && <span className="thought">“{entry.thought}”</span>}
+                    {entry.thought &&
+                      (inHindi(entry.thought) ? (
+                        <span className="muted small">Wrote this thought in Hindi.</span>
+                      ) : (
+                        <span className="thought">“{clean(entry.thought)}”</span>
+                      ))}
                     {(entry.tags.length > 0 || (entry.note && entry.status === "decided")) && (
                       <span className="chips">
                         {entry.tags.map((tag) => (

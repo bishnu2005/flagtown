@@ -1,4 +1,4 @@
-import { conversionCell, nice, percent, plural, rupees, runRef, SMALL_SAMPLE, words } from "../format";
+import { nice, percent, plural, rupees, runRef, SMALL_SAMPLE, words } from "../format";
 import { variantColor } from "../town/palette";
 import type { FlagsmithResult, RunStats, RunSummary, VariantInfo } from "../types";
 
@@ -12,11 +12,34 @@ interface ResultsCardProps {
   onSegment: (segment: string) => void;
 }
 
-function Menu({ name, order }: { name: string; order: string[] }) {
+interface ScoreProps {
+  name: string;
+  order: string[];
+  role?: string;
+  visitors: number;
+  bought: number;
+  rate: number | null;
+  lines: string[];
+}
+
+function Score({ name, order, role, visitors, bought, rate, lines }: ScoreProps) {
+  const enough = visitors >= SMALL_SAMPLE;
   return (
-    <>
-      <i className="swatch" style={{ background: variantColor(name, order) }} /> {nice(name)}
-    </>
+    <div className="score" style={{ borderTopColor: variantColor(name, order) }}>
+      <div className="score-name">
+        {nice(name)}
+        {role && <span className="muted"> · {role}</span>}
+      </div>
+      <div className="score-big">{enough ? percent(rate) : "Too few"}</div>
+      <div className="score-sub">
+        {bought} of {plural(visitors, "visitor")} bought
+      </div>
+      {lines.map((line) => (
+        <div className="score-sub muted" key={line}>
+          {line}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -25,41 +48,32 @@ function Official({ official, order }: { official: FlagsmithResult; order: strin
   const names = [...order.filter((v) => v in result.variants), ...Object.keys(result.variants).filter((v) => !order.includes(v))];
   return (
     <>
-      <table className="numbers">
-        <thead>
-          <tr>
-            <th>Version</th>
-            <th>Visitors</th>
-            <th>Bought</th>
-            <th>Conversion</th>
-            <th>Likely range</th>
-            <th>Chance it's best</th>
-          </tr>
-        </thead>
-        <tbody>
-          {names.map((name) => {
-            const block = result.variants[name];
-            const rate = block.conversion_rate ?? (block.exposures ? block.conversions / block.exposures : null);
-            const interval = block.credible_interval;
-            const win = result.win_probability?.[name];
-            return (
-              <tr key={name}>
-                <td>
-                  <Menu name={name} order={order} />
-                </td>
-                <td>{block.exposures}</td>
-                <td>{block.conversions}</td>
-                <td>{percent(rate)}</td>
-                <td>{interval ? `${percent(interval[0])} to ${percent(interval[1])}` : "—"}</td>
-                <td>{win === undefined ? "—" : percent(win)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <p className="muted">
+      <div className="scores">
+        {names.map((name) => {
+          const block = result.variants[name];
+          const rate = block.conversion_rate ?? (block.exposures ? block.conversions / block.exposures : null);
+          const interval = block.credible_interval;
+          const win = result.win_probability?.[name];
+          const lines = [
+            ...(interval ? [`Likely between ${percent(interval[0])} and ${percent(interval[1])}`] : []),
+            ...(win !== undefined ? [`${percent(win)} chance it is the better one`] : []),
+          ];
+          return (
+            <Score
+              key={name}
+              name={name}
+              order={order}
+              visitors={block.exposures}
+              bought={block.conversions}
+              rate={rate}
+              lines={lines}
+            />
+          );
+        })}
+      </div>
+      <p className="muted small">
         {official.source === "flagsmith_api" ? "Read from Flagsmith's experiment results." : "Typed in from the Flagsmith dashboard."}
-        {result.winner ? ` Winner: ${nice(result.winner)}.` : ""}
+        {result.winner ? ` Flagsmith's winner: ${nice(result.winner)}.` : ""}
       </p>
     </>
   );
@@ -67,8 +81,8 @@ function Official({ official, order }: { official: FlagsmithResult; order: strin
 
 export function ResultsCard({ run, stats, official, variants, segments, segment, onSegment }: ResultsCardProps) {
   const order = variants.map((v) => v.value);
+  const roles = Object.fromEntries(variants.map((v) => [v.value, v.role === "control" ? "current version" : "new version"]));
   const blocks = stats ? (segment === "all" ? stats.variants : (stats.segments[segment] ?? {})) : {};
-  const anyErrors = order.some((v) => (blocks[v]?.errors ?? 0) > 0);
   const ref = runRef(run.label, run.run_id);
   return (
     <section className="card">
@@ -90,45 +104,37 @@ export function ResultsCard({ run, stats, official, variants, segments, segment,
         <p className="muted">No decisions yet.</p>
       ) : (
         <>
-          <table className="numbers">
-            <thead>
-              <tr>
-                <th>Version</th>
-                <th>Visitors</th>
-                <th>Bought</th>
-                <th>Conversion</th>
-                <th>Avg spend</th>
-                {anyErrors && <th>Errors</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {order.map((name) => {
-                const block = blocks[name];
-                return (
-                  <tr key={name}>
-                    <td>
-                      <Menu name={name} order={order} />
-                    </td>
-                    <td>{block?.exposures ?? 0}</td>
-                    <td>{block?.conversions ?? 0}</td>
-                    <td>{block ? conversionCell(block) : "—"}</td>
-                    <td>{rupees(block?.avg_cart_value_inr)}</td>
-                    {anyErrors && <td>{block?.errors ?? 0}</td>}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="scores">
+            {order.map((name) => {
+              const block = blocks[name];
+              const lines = [
+                ...(block?.avg_cart_value_inr != null ? [`Average spend ${rupees(block.avg_cart_value_inr)}`] : []),
+                ...(block && block.errors > 0 ? [`${plural(block.errors, "citizen")} couldn't decide, not counted`] : []),
+              ];
+              return (
+                <Score
+                  key={name}
+                  name={name}
+                  order={order}
+                  role={roles[name]}
+                  visitors={block?.exposures ?? 0}
+                  bought={block?.conversions ?? 0}
+                  rate={block?.conversion_rate ?? null}
+                  lines={lines}
+                />
+              );
+            })}
+          </div>
           <p className="muted small">
-            Counted here from this run. Under {SMALL_SAMPLE} visitors a rate isn't shown: too few to mean anything.{" "}
-            {stats.totals.errors > 0 ? `${plural(stats.totals.errors, "citizen")} couldn't decide and aren't counted as decisions.` : ""}
+            Counted by FlagTown from this run. With fewer than {SMALL_SAMPLE} visitors a percentage would mean nothing, so it
+            says "Too few".
           </p>
           <h3>Why people decided</h3>
           <div className="reasons">
             {order.map((name) => (
               <div key={name}>
                 <div className="reason-head">
-                  <Menu name={name} order={order} />
+                  <i className="swatch" style={{ background: variantColor(name, order) }} /> {nice(name)}
                 </div>
                 <div className="chips">
                   {(stats.top_reasons[name] ?? []).map((r) => (

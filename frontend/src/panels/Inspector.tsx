@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, api, messageOf } from "../api";
-import { nice, rupees, words } from "../format";
+import { clean, inHindi, modelName, nice, rupees, words } from "../format";
 import { variantColor } from "../town/palette";
 import type { Citizen, DecisionDetail } from "../types";
 
@@ -15,7 +15,7 @@ interface InspectorProps {
 
 function itemNames(detail: DecisionDetail): string {
   const names = new Map<string, string>();
-  for (const section of detail.menu?.sections ?? []) {
+  for (const section of (detail.menu_english ?? detail.menu)?.sections ?? []) {
     for (const item of section.items ?? []) names.set(item.id, item.name);
   }
   return detail.items.map((id) => names.get(id) ?? words(id)).join(", ");
@@ -96,8 +96,15 @@ export function Inspector({ runId, citizenId, person, settled, order, onClose }:
               <p>
                 <b>{detail.decision === "add_to_cart" ? `Bought ${itemNames(detail)} for ${rupees(detail.cart_value_inr)}` : "Left without buying"}</b>
               </p>
-              {detail.glance_thought && <p className="thought">First glance: “{detail.glance_thought}”</p>}
-              {detail.final_thought && <p className="thought">Why: “{detail.final_thought}”</p>}
+              {detail.glance_thought && !inHindi(detail.glance_thought) && (
+                <p className="thought">First glance: “{clean(detail.glance_thought)}”</p>
+              )}
+              {detail.final_thought &&
+                (inHindi(detail.final_thought) ? (
+                  <p className="muted">They wrote their reason in Hindi; the reasons below say why.</p>
+                ) : (
+                  <p className="thought">Why: “{clean(detail.final_thought)}”</p>
+                ))}
               <div className="chips">
                 {detail.reason_tags.map((tag) => (
                   <span className="chip" key={tag}>
@@ -109,18 +116,21 @@ export function Inspector({ runId, citizenId, person, settled, order, onClose }:
           ) : (
             <p>
               {detail.status === "excluded"
-                ? `Flagsmith didn't let this citizen into the test (${detail.excluded_reason ?? "no reason given"}).`
-                : `Couldn't decide, so it isn't counted (${words(detail.error_stage ?? "error")}). ${detail.error_message ?? ""}`}
+                ? `Flagsmith didn't let this citizen into the test (${clean(detail.excluded_reason ?? "no reason given")}).`
+                : `Couldn't decide, so it isn't counted (${words(detail.error_stage ?? "error")}). ${clean(detail.error_message)}`}
             </p>
           )}
           {detail.snapshot_text && (
             <>
-              <h3>Exactly what they read</h3>
-              <pre className="snapshot">{detail.snapshot_text}</pre>
+              <h3>What they read</h3>
+              {detail.snapshot_text_english && (
+                <p className="muted small">They read this page in Hindi. Here is the same page in English.</p>
+              )}
+              <pre className="snapshot">{clean(detail.snapshot_text_english ?? detail.snapshot_text)}</pre>
             </>
           )}
           <p className="muted small">
-            Decided by {detail.model ?? "—"}
+            Decided by {modelName(detail.model)}
             {detail.latency_ms !== null ? ` in ${(detail.latency_ms / 1000).toFixed(1)} s` : ""}
           </p>
         </>
