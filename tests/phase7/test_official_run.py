@@ -65,13 +65,18 @@ def test_the_official_run_used_exactly_what_was_preregistered() -> None:
         "persona_sha256",
     ):
         assert meta[name] == values[name], name
+    for name in ("llm_provider", "llm_reasoning_effort"):  # the provider settings too (D-040)
+        assert meta["config"].get(name) == values.get(name), name
+    if "experiment_name" in values:  # the run entered the pre-registered experiment (D-040)
+        assert (meta.get("flagsmith_experiment") or {}).get("name") == values["experiment_name"]
+    tag_name = values.get("tag", "preregistration")  # each pre-registration has its own tag
     tag = subprocess.run(
-        ["git", "rev-parse", "preregistration^{commit}"],
+        ["git", "rev-parse", f"{tag_name}^{{commit}}"],
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,
     )
-    assert tag.returncode == 0, "the preregistration tag is missing"
+    assert tag.returncode == 0, f"the {tag_name} tag is missing"
     run_sha = meta["git_sha"].split()[0]
     ancestor = subprocess.run(
         ["git", "merge-base", "--is-ancestor", tag.stdout.strip(), run_sha], cwd=REPO_ROOT

@@ -15,9 +15,10 @@ Commits carry no AI co-author line, at the author's request (D-011). The disclos
 
 | Role | Model | Prompt | Frozen as |
 |---|---|---|---|
-| Citizens (Kulhad Corner) | `qwen/qwen3.8-27b` on Groq, temperature 0.7, max 300 tokens, JSON output | [`citizen_prompt.md`](../backend/flagtown/scenarios/kulhad_corner/citizen_prompt.md), version `citizen-v2` | sha256 `6318c5796640799ffced50fa5194d852784cb0066b1784ec8b9f329c28aa2b96` in [EXPERIMENT.md](EXPERIMENT.md), tag `preregistration` |
-| Citizens (the second pack, QuickRecharge) | the same model | [`citizen_prompt.md`](../backend/flagtown/scenarios/data_recharge/citizen_prompt.md), version `recharge-v1` | used in tests and Development only |
-| The Mayor's narrative | the same model | [`mayor_v2.md`](../backend/flagtown/agents/prompts/mayor_v2.md), version `mayor-v2` | every number it writes is checked against facts computed in code; failing memos are regenerated (twice at most), then replaced by a template |
+| Citizens (Kulhad Corner), official run | `gemini-3.5-flash-lite` (Gemini API, OpenAI-compatible), temperature 0.7, max 300 tokens, reasoning effort minimal, JSON output | [`citizen_prompt.md`](../backend/flagtown/scenarios/kulhad_corner/citizen_prompt.md), version `citizen-v3` | sha256 `3b685be4cb25fb3eb4be1f88a9480bd7bc6aa98b379da3fba6a50d92d6e0db10` in [EXPERIMENT.md](EXPERIMENT.md), tag `preregistration-v2` |
+| Citizens, earlier runs | `qwen/qwen3.8-27b` on Groq | the same prompt at `citizen-v2` | Development runs and the stopped Run 6, which isn't used for any result (D-040) |
+| Citizens (the second pack, QuickRecharge) | whichever model is configured | [`citizen_prompt.md`](../backend/flagtown/scenarios/data_recharge/citizen_prompt.md), version `recharge-v2` | used in tests and Development only |
+| The Mayor's narrative | the configured model (Gemini from 28 Nov) | [`mayor_v2.md`](../backend/flagtown/agents/prompts/mayor_v2.md), version `mayor-v2` | every number it writes is checked against facts computed in code; failing memos are regenerated (twice at most), then replaced by a template |
 
 The citizen prompt is identical for every variant and never mentions an experiment, variants or
 a hypothesis (tested). The model sees a persona card and the page as text, nothing else. Each

@@ -1,8 +1,30 @@
 # Experiment pre-registration: Combo-first menu
 
-Frozen on 2026-11-28 03:00 IST, before the official Production run, and tagged `preregistration` in git.
+Frozen again on 2026-11-28 15:37 IST, before the official Gemini run, and tagged `preregistration-v2` in git.
+The first freeze (2026-11-28 03:00 IST, tag `preregistration`) is kept in git history.
 Anything changed after this point means a new prompt version and a new run, documented in
 docs/DECISIONS.md (A6).
+
+## Why it was frozen a second time (D-040)
+
+The first official run (Run 6, `qwen/qwen3.8-27b` via Groq) stopped at 156 of 400 citizens:
+Groq's free tier allows 200,000 tokens a day for that model, and the rest would have taken
+about 27 hours. Finishing it with a different model would mix two AI models in one experiment,
+so Run 6 is set aside and reported only as stopped. Its results are never used. Nobody saw
+them: its tables were blind while it ran, and FlagTown hides and refuses to report an unfinished
+Production run.
+
+The new official run changes only what had to change, and it was all decided before it starts:
+- the model: `gemini-3.5-flash-lite` (Gemini's OpenAI-compatible API, reasoning effort
+  `minimal`), for all 400 citizens;
+- the prompt: `citizen-v3` adds "in English" to the two thought fields, so citizens write their
+  thoughts in English whatever the page's language. It's identical for both variants, and the
+  pages are byte-identical (all 32 page fingerprints are unchanged);
+- the Flagsmith experiment: a new one, `Combo-first menu #2`, after experiment 1541 is ended, so
+  Run 6's identities never share an experiment with the new run's.
+
+Everything else (hypothesis, variants, fairness, metric, population, stopping rule, analyses) is
+unchanged.
 
 ## Hypothesis
 
@@ -68,25 +90,28 @@ These are read by the Gate 7 test, which compares them with the official run's r
 ```json frozen
 {
   "scenario": "kulhad_corner",
-  "scenario_sha256": "0a11e9cd6609af38057791a4d18e19f4a868bba5fdbb87f687f92c176755e06e",
-  "prompt_version": "citizen-v2",
-  "prompt_sha256": "6318c5796640799ffced50fa5194d852784cb0066b1784ec8b9f329c28aa2b96",
-  "prompt_render_sha256": "ebad06b51d5a9a7c15b583e8b822a181548040b29a8cbe0404993a8faaf25dbb",
-  "model": "qwen/qwen3.8-27b",
+  "scenario_sha256": "f1bfde8f984a6e6ea13935b558e941ad2a14d79e0ddc7b6e80366523d94d6164",
+  "prompt_version": "citizen-v3",
+  "prompt_sha256": "3b685be4cb25fb3eb4be1f88a9480bd7bc6aa98b379da3fba6a50d92d6e0db10",
+  "prompt_render_sha256": "ada253484de5659cda2721f299388e5323894b59f9469ef6d3e17b1fbfa34fe3",
+  "model": "gemini-3.5-flash-lite",
   "temperature": 0.7,
   "max_tokens": 300,
-  "llm_provider": "groq",
+  "llm_provider": "gemini",
+  "llm_reasoning_effort": "minimal",
   "persona_file": "personas.v2.json",
   "persona_version": "v2",
   "persona_sha256": "035324f8a5bade99ad5afa70f345bd541e7f953939ff9b036bf33667418f4d95",
   "population": 400,
   "environment": "production",
   "flag": "stall_menu_layout",
+  "experiment_name": "Combo-first menu #2",
   "metric_event": "add_to_cart",
   "variants": {
     "control": "a_la_carte",
     "treatment": "combo_first"
-  }
+  },
+  "tag": "preregistration-v2"
 }
 ```
 
@@ -94,4 +119,5 @@ These are read by the Gate 7 test, which compares them with the official run's r
   prices, layouts, persona-card lines, tags.
 - `prompt_sha256` hashes `backend/flagtown/scenarios/kulhad_corner/citizen_prompt.md`.
 - `prompt_render_sha256` hashes every message the 400 citizens would be sent, for both variants.
-- The git tag `preregistration` marks the commit; the run's commit has to descend from it.
+- The git tag named in `tag` marks the commit; the run's commit has to descend from it, and the
+  run must have entered the experiment named in `experiment_name`.

@@ -615,6 +615,7 @@ class RunManager:
                 "experiment_flag": run.scenario.experiment.flag,
                 "llm_provider": self.settings.llm_provider,
                 "llm_max_tokens": self.settings.llm_max_tokens,
+                "llm_reasoning_effort": self.settings.llm_reasoning_effort,
             },
             "temperature": run.decider.temperature,
             "prompt_sha256": run.decider.prompt_sha256,
