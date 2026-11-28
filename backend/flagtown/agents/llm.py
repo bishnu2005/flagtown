@@ -395,7 +395,8 @@ def list_models(settings: Settings, *, timeout: float = 15) -> list[str]:
         f"{settings.llm_base_url.rstrip('/')}/models", headers=headers, timeout=timeout
     )
     response.raise_for_status()
-    return sorted(str(model["id"]) for model in response.json().get("data", []))
+    ids = (str(model["id"]) for model in response.json().get("data", []))
+    return sorted(i.removeprefix("models/") for i in ids)  # Gemini lists "models/<id>" (D-040)
 
 
 __all__ = ["BudgetExhausted", "LLMClient", "LLMError", "LLMResponse", "TokenBudget", "list_models"]

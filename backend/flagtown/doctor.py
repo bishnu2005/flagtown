@@ -360,27 +360,25 @@ def experiment_rows(api: Any, env_key: str, settings: Settings) -> list[Row]:
                 f"{metric.get('direction')}: needs occurrence + up",
             )
         )
-    experiment = next(
-        (
-            e
-            for e in api.experiments(env_key)
-            if e.get("name") == get_scenario(settings.scenario).experiment.name
-        ),
-        None,
+    from flagtown.flags.experiments import open_experiment
+
+    pack = get_scenario(settings.scenario)
+    experiment = open_experiment(
+        api.experiments(env_key), pack.experiment.flag, pack.experiment.name
     )
     if experiment is None:
         rows.append(
             Row(
-                f"experiment {get_scenario(settings.scenario).experiment.name}",
+                f"experiment {pack.experiment.name}",
                 "fail",
-                "not created (flagtown provision)",
+                "none open on this flag (flagtown provision creates the next one)",
             )
         )
     else:
         status = str(experiment.get("status", "?"))
         rows.append(
             Row(
-                f"experiment {get_scenario(settings.scenario).experiment.name}",
+                f"experiment {experiment.get('name')}",
                 "ok" if status == "running" else "fail",
                 f"{status} (id {experiment.get('id')})"
                 if status == "running"
