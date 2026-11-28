@@ -1,5 +1,5 @@
 # FlagTown — Progress
-Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 10:15 IST
+Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 10:19 IST
 
 ## Phase board
 | Phase | Name | Priority | Status (todo/building/gate-failed/passed/cut) | Target | Passed at | Gate report |
@@ -35,6 +35,15 @@ Deadline: 2026-11-29 20:00 IST · Last updated: 2026-11-28 10:15 IST
 | MT-15 | Share the calibration tunnel link with 30–50 people | todo | Phase 8 |
 
 ## Log
+### 2026-11-28 10:19 IST — Phase 9 docs written
+- Built:
+  - README with every required section and a real town screenshot.
+  - ARCHITECTURE (Mermaid components + one citizen's visit), MANUAL_SETUP (MT-01–MT-15), AI_TOOLS, DEMO_SCRIPT (3:00) and `prompts/`.
+- Gate 9 (offline): 30/31. The remaining check needs RESULTS.md, which waits for the official Production run.
+- Also: a live 20-citizen Development run started from the town UI completed with 20/20 decisions and 0 errors (`run_20261128-0445_dev_xgsm`).
+- Next:
+  - The user provisions Production and runs the official 400 (MT-10).
+  - Then Gate 7, `results fetch`, the Mayor brief and RESULTS.md, then Gate 9.
 ### 2026-11-28 10:15 IST — Phases 7–9 in progress
 - Built:
   - Pre-registration frozen and tagged `preregistration` (D-031).
