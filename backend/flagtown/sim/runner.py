@@ -299,6 +299,24 @@ class RunManager:
             self._mock_gateway(environment) if mode == "mock" else self.gateways.get(environment)
         )
 
+        experiment = (
+            await asyncio.to_thread(self.experiment_in, environment, pack)
+            if mode == "live"
+            else None
+        )
+        if (
+            environment == "production"
+            and mode == "live"
+            and experiment is None
+            and self.settings.flagsmith_admin_api_key is not None
+        ):
+            raise FlagTownError(  # Run 10: 400 citizens turned away, nothing measured (D-042)
+                f"No experiment is running on {pack.experiment.flag} in Production, so every "
+                "citizen would be turned away. Run `flagtown provision --env production "
+                "--confirm-environment production` first.",
+                code="no_experiment",
+                status_code=409,
+            )
         run_id = new_run_id(environment)
         folder = Path(self.settings.runs_dir) / run_id
         folder.mkdir(parents=True, exist_ok=True)
@@ -316,11 +334,7 @@ class RunManager:
             decider=decider,
             scenario=pack,
             budgets=self.budgets,
-            flagsmith_experiment=(
-                await asyncio.to_thread(self.experiment_in, environment, pack)
-                if mode == "live"
-                else None
-            ),
+            flagsmith_experiment=experiment,
         )
         self.repo.create_run(
             RunRow(

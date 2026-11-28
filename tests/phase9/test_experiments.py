@@ -159,3 +159,33 @@ def test_a_live_run_without_admin_access_still_starts(settings) -> None:
 
     manager = RunManager(settings, repo=Repo(make_engine(settings.database_url)))
     assert manager.experiment_in("production", get_scenario("kulhad_corner")) is None
+
+
+def test_a_production_run_refuses_to_start_without_a_running_experiment(
+    settings_factory, monkeypatch
+) -> None:
+    """Run 10 started with no experiment open: all 400 citizens were turned away (D-042)."""
+    import asyncio
+
+    import pytest
+
+    from flagtown.core.errors import FlagTownError
+    from flagtown.flags.fake_gateway import FakeGateway
+    from flagtown.flags.gateway import GatewayRegistry
+    from flagtown.sim.runner import RunManager
+    from flagtown.store.db import make_engine
+    from flagtown.store.repo import Repo
+
+    settings = settings_factory(
+        FLAGSMITH_ADMIN_API_KEY="admin." + "Kx9Pq2Lm" * 4,
+        FLAGSMITH_PROJECT_ID="56798",
+        LLM_API_KEY="test-key",
+        LLM_MODEL="test-model",
+        FLAGSMITH_ENV_KEY_PRODUCTION="ser." + "Ab12Cd34" * 3,
+    )
+    registry = GatewayRegistry(settings, factory=lambda env, _s: FakeGateway(env))
+    manager = RunManager(settings, repo=Repo(make_engine(settings.database_url)), gateways=registry)
+    monkeypatch.setattr(manager, "experiment_in", lambda env, pack: None)
+    with pytest.raises(FlagTownError) as refused:
+        asyncio.run(manager.start("production", 5, "live"))
+    assert refused.value.code == "no_experiment" and manager.repo.list_runs() == []
